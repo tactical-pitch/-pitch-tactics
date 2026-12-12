@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, User, Users } from 'lucide-react';
+import { Monitor, PlusCircle, Shield, User, Users } from 'lucide-react';
 import type { TeamSide, UserRole } from '../shared/types';
 
 interface TakenJerseyInfo {
@@ -22,6 +22,7 @@ interface JoinModalProps {
   errorMessage?: string | null;
   onJoin: (params: {
     pin: string;
+    createRoom?: boolean;
     name: string;
     role: UserRole;
     passcode?: string;
@@ -29,6 +30,7 @@ interface JoinModalProps {
     jersey: number | null;
   }) => void;
   onClearError?: () => void;
+  onHostTv?: () => void;
 }
 
 export const JoinModal: React.FC<JoinModalProps> = ({
@@ -37,8 +39,10 @@ export const JoinModal: React.FC<JoinModalProps> = ({
   errorMessage = null,
   onJoin,
   onClearError,
+  onHostTv,
 }) => {
   const [pin, setPin] = useState(initialPin.toUpperCase());
+  const [createNewRoom, setCreateNewRoom] = useState(false);
   const [name, setName] = useState('');
   const [role, setRole] = useState<UserRole>('player');
   const [passcode, setPasscode] = useState('');
@@ -115,10 +119,12 @@ export const JoinModal: React.FC<JoinModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onClearError?.();
+    const isCoachCreating = role === 'coach' && createNewRoom;
     const cleanPin = pin.trim().toUpperCase();
-    if (cleanPin.length !== 6) return;
+    if (!isCoachCreating && cleanPin.length !== 6) return;
     onJoin({
-      pin: cleanPin,
+      pin: isCoachCreating ? '' : cleanPin,
+      createRoom: isCoachCreating,
       name: name.trim() || (role === 'coach' ? 'Coach' : 'Player'),
       role,
       passcode: role === 'coach' ? passcode : undefined,
@@ -126,6 +132,8 @@ export const JoinModal: React.FC<JoinModalProps> = ({
       jersey,
     });
   };
+
+  const isCoachCreating = role === 'coach' && createNewRoom;
 
   return (
     <form
@@ -135,7 +143,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
       }`}
     >
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-4 border-b border-[#1B3B73] pb-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-[#1B3B73] pb-2.5">
         <div className="flex items-center gap-3 min-w-0">
           <img
             src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
@@ -144,11 +152,21 @@ export const JoinModal: React.FC<JoinModalProps> = ({
           />
         </div>
         <div className="flex items-center gap-2 shrink-0 text-xs text-[#BAE6FD]">
-          {roomSummary && (
+          {roomSummary && !isCoachCreating && (
             <span className="inline-flex items-center gap-1 font-mono-tabular">
               <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
-              {roomSummary.memberCount} connected
+              {roomSummary.memberCount}
             </span>
+          )}
+          {onHostTv && (
+            <button
+              type="button"
+              onClick={onHostTv}
+              className="h-9 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#38BDF8] text-xs font-semibold text-[#7DD3FC] hover:text-white flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              Host TV Screen
+            </button>
           )}
         </div>
       </div>
@@ -164,15 +182,16 @@ export const JoinModal: React.FC<JoinModalProps> = ({
               </label>
               <input
                 type="text"
-                value={pin}
+                value={isCoachCreating ? 'NEW PIN' : pin}
                 maxLength={6}
-                required
+                required={!isCoachCreating}
+                disabled={isCoachCreating}
                 onChange={(e) => {
                   onClearError?.();
                   setPin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
                 }}
                 placeholder="6-CHAR"
-                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm font-bold tracking-widest text-white uppercase"
+                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none disabled:opacity-60 font-mono-tabular text-sm font-bold tracking-widest text-white uppercase"
               />
             </div>
             <div>
@@ -229,25 +248,47 @@ export const JoinModal: React.FC<JoinModalProps> = ({
           </div>
 
           {role === 'coach' && (
-            <div>
-              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
-                Coach Passcode
-              </label>
-              <input
-                type="password"
-                value={passcode}
-                required
-                onChange={(e) => {
-                  onClearError?.();
-                  setPasscode(e.target.value);
-                }}
-                placeholder="Enter coach passcode"
-                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm text-white placeholder:text-[#7DD3FC]/40"
-              />
+            <div className="flex flex-col gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+                  Coach Passcode
+                </label>
+                <input
+                  type="password"
+                  value={passcode}
+                  required
+                  onChange={(e) => {
+                    onClearError?.();
+                    setPasscode(e.target.value);
+                  }}
+                  placeholder="Enter coach passcode"
+                  className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm text-white placeholder:text-[#7DD3FC]/40"
+                />
+              </div>
+
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearError?.();
+                    setCreateNewRoom((prev) => !prev);
+                  }}
+                  className={`h-9 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    createNewRoom
+                      ? 'bg-[#FACC15] text-[#061229] border-[#FACC15]'
+                      : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                  }`}
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  {createNewRoom
+                    ? 'Creating New Room PIN on Join'
+                    : 'Or Create New Room PIN from Phone'}
+                </button>
+              )}
             </div>
           )}
 
-          {(errorMessage || lookupError) && (
+          {(errorMessage || (!isCoachCreating && lookupError)) && (
             <p className="text-xs text-[#F87171] font-medium" role="alert">
               {errorMessage || lookupError}
             </p>
@@ -347,10 +388,10 @@ export const JoinModal: React.FC<JoinModalProps> = ({
       {/* Join CTA */}
       <button
         type="submit"
-        disabled={pin.trim().length !== 6}
+        disabled={!isCoachCreating && pin.trim().length !== 6}
         className="w-full h-11 rounded-xl bg-[#38BDF8] hover:bg-[#7DD3FC] disabled:opacity-40 disabled:cursor-not-allowed text-[#061229] font-display font-bold text-sm transition-colors cursor-pointer shrink-0"
       >
-        Join Live Pitch Room
+        {isCoachCreating ? 'Create Room & Join as Coach' : 'Join Live Pitch Room'}
       </button>
     </form>
   );

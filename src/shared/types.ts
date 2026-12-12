@@ -174,6 +174,7 @@ export type ClientMessage =
   | {
       type: 'member:join';
       pin: string;
+      createRoom?: boolean;
       name: string;
       role: UserRole;
       passcode?: string;

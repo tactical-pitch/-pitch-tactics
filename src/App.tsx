@@ -39,6 +39,7 @@ export default function App() {
   });
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const [mobileHostMode, setMobileHostMode] = useState(false);
 
   // Separate WebRTC handler ref for controller socket
   const rtcHandlerRef = useRef<((fromClientId: string, signal: unknown) => void) | null>(null);
@@ -49,9 +50,9 @@ export default function App() {
     [],
   );
 
-  // 1. TV Broadcast Host WebSocket (active in 'split' and 'tv' modes)
+  // 1. TV Broadcast Host WebSocket (active in 'split', 'tv', or mobileHostMode)
   const hostSocket = useRoomSocket();
-  const hostEnabled = layoutMode === 'split' || layoutMode === 'tv';
+  const hostEnabled = layoutMode === 'split' || layoutMode === 'tv' || mobileHostMode;
 
   useEffect(() => {
     if (!hostEnabled) return;
@@ -89,6 +90,7 @@ export default function App() {
   const handleJoinController = useCallback(
     (params: {
       pin: string;
+      createRoom?: boolean;
       name: string;
       role: UserRole;
       passcode?: string;
@@ -98,6 +100,7 @@ export default function App() {
       controllerSocket.send({
         type: 'member:join',
         pin: params.pin,
+        createRoom: params.createRoom,
         name: params.name,
         role: params.role,
         passcode: params.passcode,
@@ -117,8 +120,33 @@ export default function App() {
     });
   };
 
-  // Pure Mobile / QR-Scan Full-Screen Controller Mode (no desktop chrome)
+  // Pure Mobile / QR-Scan Full-Screen Controller Mode (with optional Host TV toggle when not from QR)
   if (isMobileViewport || urlView === 'controller') {
+    if (mobileHostMode && !joinedViaQr && urlView !== 'controller') {
+      return (
+        <main className="w-screen h-[100dvh] bg-[#061229] flex flex-col items-center justify-between p-3 gap-3 overflow-hidden">
+          <div className="w-full flex items-center justify-between gap-2 shrink-0">
+            <img
+              src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
+              alt="Pitch Tactics"
+              className="h-7 w-auto object-contain"
+            />
+            <button
+              type="button"
+              onClick={() => setMobileHostMode(false)}
+              className="h-9 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] text-xs font-semibold text-white flex items-center gap-1.5"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-[#38BDF8]" />
+              Back to Join Pad
+            </button>
+          </div>
+          <div className="w-full flex-1 min-h-0 flex items-center justify-center">
+            <TVBroadcastView roomState={hostSocket.roomState} />
+          </div>
+        </main>
+      );
+    }
+
     const isJoined =
       controllerSocket.attachment &&
       !controllerSocket.attachment.isHost &&
@@ -143,6 +171,11 @@ export default function App() {
               errorMessage={controllerSocket.errorMessage}
               onClearError={controllerSocket.clearError}
               onJoin={handleJoinController}
+              onHostTv={
+                !joinedViaQr && urlView !== 'controller'
+                  ? () => setMobileHostMode(true)
+                  : undefined
+              }
             />
           </div>
         )}

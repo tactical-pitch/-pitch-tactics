@@ -368,22 +368,34 @@ export class RoomManager {
     }
 
     if (msg.type === 'member:join') {
-      const pin = msg.pin.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const room = this.rooms.get(pin);
-      if (!room) {
-        this.send(ws, {
-          type: 'room:error',
-          code: 'ROOM_NOT_FOUND',
-          message: `Room ${pin || 'code'} was not found. Check the PIN on the TV screen.`,
-        });
-        return;
-      }
-
       if (msg.role === 'coach' && !verifyCoachPasscode(msg.passcode)) {
         this.send(ws, {
           type: 'room:error',
           code: 'INVALID_PASSCODE',
           message: 'Incorrect coach passcode.',
+        });
+        return;
+      }
+
+      const pin = msg.pin.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let room = this.rooms.get(pin);
+      if (!room && msg.createRoom) {
+        if (msg.role !== 'coach') {
+          this.send(ws, {
+            type: 'room:error',
+            code: 'FORBIDDEN',
+            message: 'Select Coach role with passcode to create a new room from a phone.',
+          });
+          return;
+        }
+        room = this.createRoom();
+      }
+
+      if (!room) {
+        this.send(ws, {
+          type: 'room:error',
+          code: 'ROOM_NOT_FOUND',
+          message: `Room ${pin || 'code'} was not found. Check the PIN on the TV screen.`,
         });
         return;
       }
