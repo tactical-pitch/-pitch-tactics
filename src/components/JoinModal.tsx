@@ -1,0 +1,357 @@
+import React, { useEffect, useState } from 'react';
+import { Shield, User, Users } from 'lucide-react';
+import type { TeamSide, UserRole } from '../shared/types';
+
+interface TakenJerseyInfo {
+  team: TeamSide;
+  jersey: number;
+  name: string | null;
+}
+
+interface RoomSummary {
+  pin: string;
+  twoTeams: boolean;
+  playersPerTeam: number;
+  memberCount: number;
+  takenJerseys: TakenJerseyInfo[];
+}
+
+interface JoinModalProps {
+  initialPin?: string;
+  compact?: boolean;
+  errorMessage?: string | null;
+  onJoin: (params: {
+    pin: string;
+    name: string;
+    role: UserRole;
+    passcode?: string;
+    team: TeamSide | null;
+    jersey: number | null;
+  }) => void;
+  onClearError?: () => void;
+}
+
+export const JoinModal: React.FC<JoinModalProps> = ({
+  initialPin = '',
+  compact = false,
+  errorMessage = null,
+  onJoin,
+  onClearError,
+}) => {
+  const [pin, setPin] = useState(initialPin.toUpperCase());
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<UserRole>('player');
+  const [passcode, setPasscode] = useState('');
+  const [team, setTeam] = useState<TeamSide | null>('home');
+  const [jersey, setJersey] = useState<number | null>(10);
+  const [roomSummary, setRoomSummary] = useState<RoomSummary | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialPin) {
+      setPin(initialPin.toUpperCase());
+    }
+  }, [initialPin]);
+
+  useEffect(() => {
+    const clean = pin.trim().toUpperCase();
+    if (clean.length !== 6) {
+      setRoomSummary(null);
+      setLookupError(null);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/room/${encodeURIComponent(clean)}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error('Room not active yet');
+        }
+        return (await res.json()) as RoomSummary;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setRoomSummary(data);
+        setLookupError(null);
+        if (!data.twoTeams && team === 'away') {
+          setTeam('home');
+        }
+        if (jersey !== null && jersey > data.playersPerTeam) {
+          setJersey(1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRoomSummary(null);
+          setLookupError('Room PIN not found yet');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pin, team, jersey]);
+
+  const twoTeams = roomSummary ? roomSummary.twoTeams : true;
+  const maxPlayers = roomSummary ? roomSummary.playersPerTeam : 15;
+
+  const isJerseyTaken = (t: TeamSide, j: number): TakenJerseyInfo | undefined =>
+    roomSummary?.takenJerseys.find((item) => item.team === t && item.jersey === j);
+
+  // Auto-select first open jersey if current one is taken
+  useEffect(() => {
+    if (!roomSummary || team === null || jersey === null) return;
+    if (!isJerseyTaken(team, jersey)) return;
+    for (let j = 1; j <= roomSummary.playersPerTeam; j++) {
+      if (!isJerseyTaken(team, j)) {
+        setJersey(j);
+        return;
+      }
+    }
+    setTeam(null);
+    setJersey(null);
+  }, [roomSummary]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onClearError?.();
+    const cleanPin = pin.trim().toUpperCase();
+    if (cleanPin.length !== 6) return;
+    onJoin({
+      pin: cleanPin,
+      name: name.trim() || (role === 'coach' ? 'Coach' : 'Player'),
+      role,
+      passcode: role === 'coach' ? passcode : undefined,
+      team,
+      jersey,
+    });
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className={`w-full h-full bg-[#061229] text-white flex flex-col justify-between overflow-y-auto ${
+        compact ? 'p-3.5 gap-2.5' : 'p-5 sm:p-6 gap-4 max-w-2xl mx-auto'
+      }`}
+    >
+      {/* Header Row */}
+      <div className="flex items-center justify-between gap-4 border-b border-[#1B3B73] pb-2.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
+            alt="Pitch Tactics"
+            className={compact ? 'h-7 w-auto object-contain' : 'h-9 w-auto object-contain'}
+          />
+        </div>
+        <div className="flex items-center gap-2 shrink-0 text-xs text-[#BAE6FD]">
+          {roomSummary && (
+            <span className="inline-flex items-center gap-1 font-mono-tabular">
+              <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
+              {roomSummary.memberCount} connected
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Main Responsive Two-Column Form Grid */}
+      <div className={`grid gap-3 ${compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 md:grid-cols-2'}`}>
+        {/* Left Column: PIN, Name, Role */}
+        <div className="flex flex-col gap-2.5 bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+                Room PIN
+              </label>
+              <input
+                type="text"
+                value={pin}
+                maxLength={6}
+                required
+                onChange={(e) => {
+                  onClearError?.();
+                  setPin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                }}
+                placeholder="6-CHAR"
+                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm font-bold tracking-widest text-white uppercase"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+                Short Name (max 14)
+              </label>
+              <input
+                type="text"
+                value={name}
+                maxLength={14}
+                required
+                onChange={(e) => setName(e.target.value.slice(0, 14))}
+                placeholder="e.g. Siya"
+                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none text-sm text-white placeholder:text-[#7DD3FC]/40"
+              />
+            </div>
+          </div>
+
+          {/* Role Toggle */}
+          <div>
+            <span className="block text-[11px] font-medium text-[#BAE6FD] mb-1">Role</span>
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#061229] border border-[#1B3B73]">
+              <button
+                type="button"
+                onClick={() => {
+                  onClearError?.();
+                  setRole('player');
+                }}
+                className={`h-9 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  role === 'player'
+                    ? 'bg-[#38BDF8] text-[#061229]'
+                    : 'text-[#BAE6FD] hover:text-white'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                Player
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClearError?.();
+                  setRole('coach');
+                }}
+                className={`h-9 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                  role === 'coach'
+                    ? 'bg-[#38BDF8] text-[#061229]'
+                    : 'text-[#BAE6FD] hover:text-white'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" />
+                Coach
+              </button>
+            </div>
+          </div>
+
+          {role === 'coach' && (
+            <div>
+              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+                Coach Passcode
+              </label>
+              <input
+                type="password"
+                value={passcode}
+                required
+                onChange={(e) => {
+                  onClearError?.();
+                  setPasscode(e.target.value);
+                }}
+                placeholder="Enter coach passcode"
+                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm text-white placeholder:text-[#7DD3FC]/40"
+              />
+            </div>
+          )}
+
+          {(errorMessage || lookupError) && (
+            <p className="text-xs text-[#F87171] font-medium" role="alert">
+              {errorMessage || lookupError}
+            </p>
+          )}
+        </div>
+
+        {/* Right Column: Team & Jersey Selection */}
+        <div className="flex flex-col gap-2 bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-[#BAE6FD]">Team & Jersey</span>
+            <button
+              type="button"
+              onClick={() => {
+                setTeam(null);
+                setJersey(null);
+              }}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                jersey === null
+                  ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
+                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+              }`}
+            >
+              Observer
+            </button>
+          </div>
+
+          {/* Team Selector */}
+          <div className={`grid gap-1.5 ${twoTeams ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <button
+              type="button"
+              onClick={() => {
+                setTeam('home');
+                if (jersey === null) setJersey(10);
+              }}
+              className={`h-8 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                team === 'home' && jersey !== null
+                  ? 'bg-[#38BDF8] text-[#061229] border-[#7DD3FC]'
+                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+              }`}
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8] border border-[#061229]" />
+              Light Blue (L→R)
+            </button>
+            {twoTeams && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTeam('away');
+                  if (jersey === null) setJersey(10);
+                }}
+                className={`h-8 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                  team === 'away' && jersey !== null
+                    ? 'bg-[#EF4444] text-white border-[#F87171]'
+                    : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#EF4444]'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white/60" />
+                Red (R→L)
+              </button>
+            )}
+          </div>
+
+          {/* Jersey Grid 1..maxPlayers */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {Array.from({ length: maxPlayers }, (_, idx) => idx + 1).map((num) => {
+              const activeTeam = team ?? 'home';
+              const taken = isJerseyTaken(activeTeam, num);
+              const selected = jersey === num && team === activeTeam;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={Boolean(taken)}
+                  title={taken ? `Taken by ${taken.name ?? 'player'}` : `Jersey #${num}`}
+                  onClick={() => {
+                    setTeam(activeTeam);
+                    setJersey(num);
+                  }}
+                  className={`h-9 rounded-lg font-mono-tabular text-xs font-bold border transition-colors ${
+                    taken
+                      ? 'bg-[#061229] text-[#BAE6FD]/30 border-[#1B3B73]/50 cursor-not-allowed line-through'
+                      : selected
+                        ? activeTeam === 'away'
+                          ? 'bg-[#EF4444] text-white border-white'
+                          : 'bg-[#38BDF8] text-[#061229] border-white'
+                        : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                  }`}
+                >
+                  #{num}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Join CTA */}
+      <button
+        type="submit"
+        disabled={pin.trim().length !== 6}
+        className="w-full h-11 rounded-xl bg-[#38BDF8] hover:bg-[#7DD3FC] disabled:opacity-40 disabled:cursor-not-allowed text-[#061229] font-display font-bold text-sm transition-colors cursor-pointer shrink-0"
+      >
+        Join Live Pitch Room
+      </button>
+    </form>
+  );
+};

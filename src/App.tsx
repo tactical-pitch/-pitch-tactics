@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Monitor, Smartphone, SplitSquareVertical } from 'lucide-react';
+import { JoinModal } from './components/JoinModal';
+import { PhoneController } from './components/PhoneController';
+import { TVBroadcastView } from './components/TVBroadcastView';
+import { useRoomSocket } from './hooks/useRoomSocket';
+import type { TeamSide, UserRole } from './shared/types';
+
+type PreviewLayoutMode = 'split' | 'tv' | 'controller';
+
+function readUrlParams(): {
+  urlPin: string;
+  urlView: PreviewLayoutMode | null;
+  joinedViaQr: boolean;
+} {
+  const params = new URLSearchParams(window.location.search);
+  const pin = (params.get('pin') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const view = params.get('view');
+  const source = params.get('source');
+  const urlView: PreviewLayoutMode | null =
+    view === 'controller' || view === 'tv' || view === 'split' ? view : null;
+  return {
+    urlPin: pin,
+    urlView,
+    joinedViaQr: source === 'qr',
+  };
+}
+
+export default function App() {
+  const [{ urlPin, urlView, joinedViaQr }] = useState(() => readUrlParams());
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 860 : false,
+  );
+
+  const [layoutMode, setLayoutMode] = useState<PreviewLayoutMode>(() => {
+    if (urlView) return urlView;
+    if (typeof window !== 'undefined' && window.innerWidth < 860) return 'controller';
+    return 'split';
+  });
+
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Separate WebRTC handler ref for controller socket
+  const rtcHandlerRef = useRef<((fromClientId: string, signal: unknown) => void) | null>(null);
+  const registerRtcHandler = useCallback(
+    (handler: (fromClientId: string, signal: unknown) => void) => {
+      rtcHandlerRef.current = handler;
+    },
+    [],
+  );
+
+  // 1. TV Broadcast Host WebSocket (active in 'split' and 'tv' modes)
+  const hostSocket = useRoomSocket();
+  const hostEnabled = layoutMode === 'split' || layoutMode === 'tv';
+
+  useEffect(() => {
+    if (!hostEnabled) return;
+    if (hostSocket.connected && !hostSocket.attachment) {
+      hostSocket.send({
+        type: 'host:create_or_attach',
+        pin: urlPin.length === 6 ? urlPin : undefined,
+      });
+    }
+  }, [hostEnabled, hostSocket.connected, hostSocket.attachment, hostSocket.send, urlPin]);
+
+  // 2. Phone Controller WebSocket (independent live client!)
+  const controllerSocket = useRoomSocket({
+    onRtcSignal: (fromId, signal) => rtcHandlerRef.current?.(fromId, signal),
+  });
+
+  // Track viewport size for automatic mobile controller fallback when no URL view forced
+  useEffect(() => {
+    const onResize = () => {
+      const mobile = window.innerWidth < 860;
+      setIsMobileViewport(mobile);
+      if (mobile && !urlView) {
+        setLayoutMode('controller');
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [urlView]);
+
+  const activePin = useMemo(() => {
+    if (urlPin.length === 6) return urlPin;
+    return hostSocket.attachment?.pin ?? hostSocket.roomState?.pin ?? '';
+  }, [urlPin, hostSocket.attachment?.pin, hostSocket.roomState?.pin]);
+
+  const handleJoinController = useCallback(
+    (params: {
+      pin: string;
+      name: string;
+      role: UserRole;
+      passcode?: string;
+      team: TeamSide | null;
+      jersey: number | null;
+    }) => {
+      controllerSocket.send({
+        type: 'member:join',
+        pin: params.pin,
+        name: params.name,
+        role: params.role,
+        passcode: params.passcode,
+        team: params.team,
+        jersey: params.jersey,
+      });
+    },
+    [controllerSocket.send],
+  );
+
+  const handleCopyInviteLink = () => {
+    if (!activePin) return;
+    const shareUrl = `${window.location.origin}/?pin=${encodeURIComponent(activePin)}&view=controller`;
+    navigator.clipboard?.writeText(shareUrl).then(() => {
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    });
+  };
+
+  // Pure Mobile / QR-Scan Full-Screen Controller Mode (no desktop chrome)
+  if (isMobileViewport || urlView === 'controller') {
+    const isJoined =
+      controllerSocket.attachment &&
+      !controllerSocket.attachment.isHost &&
+      controllerSocket.roomState;
+
+    return (
+      <main className="w-screen h-[100dvh] bg-[#061229] overflow-hidden">
+        {isJoined && controllerSocket.roomState && controllerSocket.attachment ? (
+          <PhoneController
+            roomState={controllerSocket.roomState}
+            selfClientId={controllerSocket.attachment.clientId}
+            role={controllerSocket.attachment.role === 'coach' ? 'coach' : 'player'}
+            joinedViaQr={joinedViaQr}
+            send={controllerSocket.send}
+            onLeave={() => controllerSocket.resetSession()}
+            registerRtcHandler={registerRtcHandler}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+            <JoinModal
+              initialPin={activePin}
+              errorMessage={controllerSocket.errorMessage}
+              onClearError={controllerSocket.clearError}
+              onJoin={handleJoinController}
+            />
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  const controllerJoined =
+    controllerSocket.attachment &&
+    !controllerSocket.attachment.isHost &&
+    controllerSocket.roomState;
+
+  return (
+    <div className="min-h-screen bg-[#061229] text-white flex flex-col">
+      {/* Clean 3-Zone Desktop Top Bar */}
+      <header className="flex items-center justify-between gap-8 px-6 py-2.5 bg-[#0A1D3D] border-b border-[#1B3B73] shrink-0">
+        {/* Zone 1: Brand Wordmark & Attached Logo */}
+        <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
+          <img
+            src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
+            alt="Pitch Tactics"
+            className="h-8 w-auto object-contain"
+          />
+        </div>
+
+        {/* Zone 2: View Mode Segmented Control */}
+        <nav
+          aria-label="Preview Layout"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#061229] border border-[#1B3B73] shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => setLayoutMode('split')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              layoutMode === 'split'
+                ? 'bg-[#38BDF8] text-[#061229]'
+                : 'text-[#BAE6FD] hover:text-white'
+            }`}
+          >
+            <SplitSquareVertical className="w-3.5 h-3.5" />
+            Split Preview
+          </button>
+          <button
+            type="button"
+            onClick={() => setLayoutMode('tv')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              layoutMode === 'tv'
+                ? 'bg-[#38BDF8] text-[#061229]'
+                : 'text-[#BAE6FD] hover:text-white'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            TV Only
+          </button>
+          <button
+            type="button"
+            onClick={() => setLayoutMode('controller')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              layoutMode === 'controller'
+                ? 'bg-[#38BDF8] text-[#061229]'
+                : 'text-[#BAE6FD] hover:text-white'
+            }`}
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            Phone Controller Only
+          </button>
+        </nav>
+
+        {/* Zone 3: Primary Action (Copy Team Join Link with PIN) */}
+        <div className="flex items-center gap-3 shrink-0">
+          {activePin && (
+            <button
+              type="button"
+              onClick={handleCopyInviteLink}
+              className="h-9 px-3.5 rounded-lg bg-[#102A56] hover:bg-[#1B3B73] border border-[#2B5294] text-xs font-semibold text-white flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Copied Link ({activePin})</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>
+                    Copy Join Link ·{' '}
+                    <span className="font-mono-tabular font-bold">{activePin}</span>
+                  </span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content Stage */}
+      <main className="flex-1 flex flex-col items-center justify-start p-4 lg:p-6 gap-5 max-w-[1280px] w-full mx-auto">
+        {/* TOP: 16:9 Horizontal TV Broadcast Pitch (Zero Coach Tools!) */}
+        {(layoutMode === 'split' || layoutMode === 'tv') && (
+          <section
+            aria-label="TV Broadcast Pitch"
+            className={layoutMode === 'tv' ? 'w-full max-w-6xl mx-auto my-auto' : 'w-full max-w-5xl mx-auto'}
+          >
+            <TVBroadcastView
+              roomState={hostSocket.roomState}
+              selfClientId={controllerJoined ? controllerSocket.attachment?.clientId : null}
+            />
+          </section>
+        )}
+
+        {/* BOTTOM: Realistic Landscape Phone Frame Remote Controller */}
+        {(layoutMode === 'split' || layoutMode === 'controller') && (
+          <section
+            aria-label="Landscape Phone Remote Controller"
+            className={`w-full flex flex-col items-center ${
+              layoutMode === 'controller' ? 'my-auto py-4' : ''
+            }`}
+          >
+            {/* Realistic Landscape Phone Bezel */}
+            <div className="w-full max-w-[760px] rounded-[28px] p-3 bg-[#0A1D3D] border-2 border-[#2B5294] shadow-2xl flex items-center gap-2.5">
+              {/* Left Phone Speaker/Camera Notch */}
+              <div className="hidden sm:flex flex-col items-center justify-center gap-2 w-4 shrink-0">
+                <div className="w-2 h-2 rounded-full bg-[#1B3B73]" />
+                <div className="w-1.5 h-10 rounded-full bg-[#1B3B73]" />
+              </div>
+
+              {/* Phone Screen Viewport (Landscape aspect) */}
+              <div className="flex-1 h-[340px] sm:h-[360px] rounded-[18px] overflow-hidden border border-[#1B3B73] bg-[#061229]">
+                {controllerJoined && controllerSocket.roomState && controllerSocket.attachment ? (
+                  <PhoneController
+                    roomState={controllerSocket.roomState}
+                    selfClientId={controllerSocket.attachment.clientId}
+                    role={controllerSocket.attachment.role === 'coach' ? 'coach' : 'player'}
+                    joinedViaQr={joinedViaQr}
+                    compactFrame
+                    send={controllerSocket.send}
+                    onLeave={() => controllerSocket.resetSession()}
+                    registerRtcHandler={registerRtcHandler}
+                  />
+                ) : (
+                  <JoinModal
+                    initialPin={activePin}
+                    compact
+                    errorMessage={controllerSocket.errorMessage}
+                    onClearError={controllerSocket.clearError}
+                    onJoin={handleJoinController}
+                  />
+                )}
+              </div>
+
+              {/* Right Phone Home Bar */}
+              <div className="hidden sm:flex items-center justify-center w-2 shrink-0">
+                <div className="w-1 h-14 rounded-full bg-[#2B5294]" />
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

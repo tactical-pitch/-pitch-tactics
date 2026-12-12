@@ -1,0 +1,6 @@
+{
+  "name": "Pitch Tactics",
+  "description": "Real-time 16:9 rugby tactical board and mobile landscape remote controller for coaches and players.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
