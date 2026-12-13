@@ -138,12 +138,12 @@ export const JoinModal: React.FC<JoinModalProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`w-full h-full bg-[#061229] text-white flex flex-col justify-between overflow-y-auto ${
+      className={`w-full h-full bg-[#0D0D0D] text-white flex flex-col justify-between overflow-y-auto ${
         compact ? 'p-3.5 gap-2.5' : 'p-5 sm:p-6 gap-4 max-w-2xl mx-auto'
       }`}
     >
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#1B3B73] pb-2.5">
+      {/* Header Row (blends cleanly with #181818 CN logo) */}
+      <div className="flex items-center justify-between gap-3 bg-[#181818] border border-[#2E2E2E] rounded-xl px-3.5 py-2 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <img
             src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
@@ -151,10 +151,10 @@ export const JoinModal: React.FC<JoinModalProps> = ({
             className={compact ? 'h-7 w-auto object-contain' : 'h-9 w-auto object-contain'}
           />
         </div>
-        <div className="flex items-center gap-2 shrink-0 text-xs text-[#BAE6FD]">
+        <div className="flex items-center gap-2 shrink-0 text-xs text-[#D4D4D8]">
           {roomSummary && !isCoachCreating && (
-            <span className="inline-flex items-center gap-1 font-mono-tabular">
-              <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <span className="inline-flex items-center gap-1 font-mono-tabular text-white">
+              <Users className="w-3.5 h-3.5 text-[#62A9F1]" />
               {roomSummary.memberCount}
             </span>
           )}
@@ -162,9 +162,9 @@ export const JoinModal: React.FC<JoinModalProps> = ({
             <button
               type="button"
               onClick={onHostTv}
-              className="h-9 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#38BDF8] text-xs font-semibold text-[#7DD3FC] hover:text-white flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white hover:text-[#62A9F1] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
             >
-              <Monitor className="w-3.5 h-3.5" />
+              <Monitor className="w-3.5 h-3.5 text-[#62A9F1]" />
               Host TV Screen
             </button>
           )}
@@ -172,12 +172,14 @@ export const JoinModal: React.FC<JoinModalProps> = ({
       </div>
 
       {/* Main Responsive Two-Column Form Grid */}
-      <div className={`grid gap-3 ${compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 md:grid-cols-2'}`}>
+      <div
+        className={`grid gap-3 ${compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 md:grid-cols-2'}`}
+      >
         {/* Left Column: PIN, Name, Role */}
-        <div className="flex flex-col gap-2.5 bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3">
+        <div className="flex flex-col gap-2.5 bg-[#181818] border border-[#2E2E2E] rounded-xl p-3">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+              <label className="block text-[11px] font-medium text-[#D4D4D8] mb-1">
                 Room PIN
               </label>
               <input
@@ -191,11 +193,11 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                   setPin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
                 }}
                 placeholder="6-CHAR"
-                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none disabled:opacity-60 font-mono-tabular text-sm font-bold tracking-widest text-white uppercase"
+                className="w-full h-10 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] focus:border-[#62A9F1] focus:outline-none disabled:opacity-60 font-mono-tabular text-sm font-bold tracking-widest text-white uppercase"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+              <label className="block text-[11px] font-medium text-[#D4D4D8] mb-1">
                 Short Name (max 14)
               </label>
               <input
@@ -205,15 +207,15 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                 required
                 onChange={(e) => setName(e.target.value.slice(0, 14))}
                 placeholder="e.g. Siya"
-                className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none text-sm text-white placeholder:text-[#7DD3FC]/40"
+                className="w-full h-10 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] focus:border-[#62A9F1] focus:outline-none text-sm text-white placeholder:text-[#71717A]"
               />
             </div>
           </div>
 
           {/* Role Toggle */}
           <div>
-            <span className="block text-[11px] font-medium text-[#BAE6FD] mb-1">Role</span>
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#061229] border border-[#1B3B73]">
+            <span className="block text-[11px] font-medium text-[#D4D4D8] mb-1">Role</span>
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E]">
               <button
                 type="button"
                 onClick={() => {
@@ -222,8 +224,8 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                 }}
                 className={`h-9 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                   role === 'player'
-                    ? 'bg-[#38BDF8] text-[#061229]'
-                    : 'text-[#BAE6FD] hover:text-white'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                    : 'text-[#D4D4D8] hover:text-white'
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
@@ -237,8 +239,8 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                 }}
                 className={`h-9 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                   role === 'coach'
-                    ? 'bg-[#38BDF8] text-[#061229]'
-                    : 'text-[#BAE6FD] hover:text-white'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                    : 'text-[#D4D4D8] hover:text-white'
                 }`}
               >
                 <Shield className="w-3.5 h-3.5" />
@@ -250,7 +252,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
           {role === 'coach' && (
             <div className="flex flex-col gap-2">
               <div>
-                <label className="block text-[11px] font-medium text-[#BAE6FD] mb-1">
+                <label className="block text-[11px] font-medium text-[#D4D4D8] mb-1">
                   Coach Passcode
                 </label>
                 <input
@@ -262,7 +264,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                     setPasscode(e.target.value);
                   }}
                   placeholder="Enter coach passcode"
-                  className="w-full h-10 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] focus:border-[#38BDF8] focus:outline-none font-mono-tabular text-sm text-white placeholder:text-[#7DD3FC]/40"
+                  className="w-full h-10 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] focus:border-[#62A9F1] focus:outline-none font-mono-tabular text-sm text-white placeholder:text-[#71717A]"
                 />
               </div>
 
@@ -275,11 +277,11 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                   }}
                   className={`h-9 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     createNewRoom
-                      ? 'bg-[#FACC15] text-[#061229] border-[#FACC15]'
-                      : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                      ? 'bg-[#FFFFFF] text-[#0D0D0D] border-[#FFFFFF]'
+                      : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
                   }`}
                 >
-                  <PlusCircle className="w-3.5 h-3.5" />
+                  <PlusCircle className="w-3.5 h-3.5 text-[#62A9F1]" />
                   {createNewRoom
                     ? 'Creating New Room PIN on Join'
                     : 'Or Create New Room PIN from Phone'}
@@ -296,9 +298,9 @@ export const JoinModal: React.FC<JoinModalProps> = ({
         </div>
 
         {/* Right Column: Team & Jersey Selection */}
-        <div className="flex flex-col gap-2 bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3">
+        <div className="flex flex-col gap-2 bg-[#181818] border border-[#2E2E2E] rounded-xl p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-[#BAE6FD]">Team & Jersey</span>
+            <span className="text-[11px] font-medium text-[#D4D4D8]">Team & Jersey</span>
             <button
               type="button"
               onClick={() => {
@@ -307,15 +309,15 @@ export const JoinModal: React.FC<JoinModalProps> = ({
               }}
               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap ${
                 jersey === null
-                  ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                  ? 'bg-[#FFFFFF] text-[#0D0D0D] border-[#FFFFFF]'
+                  : 'bg-[#222222] text-[#D4D4D8] border-[#3A3A3A] hover:border-[#62A9F1]'
               }`}
             >
               Observer
             </button>
           </div>
 
-          {/* Team Selector */}
+          {/* Team Selector (Player colors Light Blue & Red kept crisp) */}
           <div className={`grid gap-1.5 ${twoTeams ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <button
               type="button"
@@ -325,11 +327,11 @@ export const JoinModal: React.FC<JoinModalProps> = ({
               }}
               className={`h-8 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
                 team === 'home' && jersey !== null
-                  ? 'bg-[#38BDF8] text-[#061229] border-[#7DD3FC]'
-                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#85BEFA]'
+                  : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
               }`}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8] border border-[#061229]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#62A9F1] border border-[#0D0D0D]" />
               Light Blue (L→R)
             </button>
             {twoTeams && (
@@ -342,10 +344,10 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                 className={`h-8 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${
                   team === 'away' && jersey !== null
                     ? 'bg-[#EF4444] text-white border-[#F87171]'
-                    : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#EF4444]'
+                    : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#EF4444]'
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white/60" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white/70" />
                 Red (R→L)
               </button>
             )}
@@ -369,12 +371,12 @@ export const JoinModal: React.FC<JoinModalProps> = ({
                   }}
                   className={`h-9 rounded-lg font-mono-tabular text-xs font-bold border transition-colors ${
                     taken
-                      ? 'bg-[#061229] text-[#BAE6FD]/30 border-[#1B3B73]/50 cursor-not-allowed line-through'
+                      ? 'bg-[#0D0D0D] text-[#52525B] border-[#27272A] cursor-not-allowed line-through'
                       : selected
                         ? activeTeam === 'away'
                           ? 'bg-[#EF4444] text-white border-white'
-                          : 'bg-[#38BDF8] text-[#061229] border-white'
-                        : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                          : 'bg-[#62A9F1] text-[#0D0D0D] border-white'
+                        : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                   }`}
                 >
                   #{num}
@@ -389,7 +391,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
       <button
         type="submit"
         disabled={!isCoachCreating && pin.trim().length !== 6}
-        className="w-full h-11 rounded-xl bg-[#38BDF8] hover:bg-[#7DD3FC] disabled:opacity-40 disabled:cursor-not-allowed text-[#061229] font-display font-bold text-sm transition-colors cursor-pointer shrink-0"
+        className="w-full h-11 rounded-xl bg-[#62A9F1] hover:bg-[#85BEFA] disabled:opacity-40 disabled:cursor-not-allowed text-[#0D0D0D] font-display font-bold text-sm transition-colors cursor-pointer shrink-0"
       >
         {isCoachCreating ? 'Create Room & Join as Coach' : 'Join Live Pitch Room'}
       </button>

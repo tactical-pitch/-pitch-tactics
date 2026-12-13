@@ -75,7 +75,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const isReplay = roomState.mode === 'REPLAY';
   const isMicLocked = role === 'player' && (roomState.muteAll || isPaused);
 
-  // Detect portrait orientation on actual mobile screens
   useEffect(() => {
     if (compactFrame) return;
     const checkOrientation = () => {
@@ -86,7 +85,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     return () => window.removeEventListener('resize', checkOrientation);
   }, [compactFrame]);
 
-  // Setup WebRTC voice manager
   useEffect(() => {
     const manager = new SquadVoiceManager((targetClientId, signal) => {
       send({ type: 'rtc:signal', targetClientId, signal });
@@ -101,12 +99,10 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     };
   }, [send, registerRtcHandler]);
 
-  // Sync audio mute state
   useEffect(() => {
     voiceRef.current?.setSoundEnabled(soundOn);
   }, [soundOn]);
 
-  // Enforce server Mute All on player mic
   useEffect(() => {
     if (isMicLocked && micOn) {
       setMicOn(false);
@@ -114,7 +110,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     }
   }, [isMicLocked, micOn, selfClientId]);
 
-  // Play tactical audio cues when Sound is ON
   useEffect(() => {
     const evt = roomState.lastSoundEvent;
     if (!evt || evt.id === lastSoundIdRef.current) return;
@@ -143,7 +138,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     [send],
   );
 
-  // Keyboard WASD / Arrow support for desktop Split Preview testing
   useEffect(() => {
     const keys = new Set<string>();
     const updateFromKeys = () => {
@@ -170,7 +164,11 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
       ) {
         return;
       }
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      if (
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(
+          e.code,
+        )
+      ) {
         keys.add(e.code);
         updateFromKeys();
       }
@@ -269,7 +267,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     send({ type: 'member:audio_state', micOn, soundOn: next });
   };
 
-  // Build Jersey dropdown options
   const jerseyOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string; disabled: boolean }> = [
       { value: 'observer', label: 'Observer', disabled: false },
@@ -309,23 +306,20 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     });
   };
 
-  // CRITICAL: Players who scanned QR code ONLY get the controller (no field preview toggle).
-  // Players who joined via team code/link get the option to toggle Pitch + Controller.
   const canTogglePitchView = !joinedViaQr || role === 'coach';
 
   return (
-    <div className="relative w-full h-full bg-[#061229] text-white flex flex-col justify-between overflow-hidden select-none">
+    <div className="relative w-full h-full bg-[#0D0D0D] text-white flex flex-col justify-between overflow-hidden select-none">
       {/* Rotate-sideways hint when held vertically on mobile */}
       {isPortraitMobile && (
-        <div className="bg-[#102A56] border-b border-[#38BDF8]/50 px-3 py-1.5 flex items-center justify-center gap-2 text-xs text-[#BAE6FD] shrink-0">
-          <RotateCw className="w-3.5 h-3.5 text-[#38BDF8]" />
+        <div className="bg-[#181818] border-b border-[#62A9F1]/40 px-3 py-1.5 flex items-center justify-center gap-2 text-xs text-[#E4E4E7] shrink-0">
+          <RotateCw className="w-3.5 h-3.5 text-[#62A9F1]" />
           <span>Rotate phone sideways for landscape gamepad layout</span>
         </div>
       )}
 
-      {/* Top Compact Status Strip */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#0A1D3D] border-b border-[#1B3B73] shrink-0 overflow-x-auto">
-        {/* Left: Brand, PIN, Mode, Role */}
+      {/* Top Compact Status Strip (#181818 matches CN logo mark cleanly) */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#181818] border-b border-[#2E2E2E] shrink-0 overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
           <img
             src="/assets/aistudio/coach_neps_logo_51f620c7.png"
@@ -335,32 +329,31 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           <span className="font-mono-tabular text-xs font-bold tracking-wider text-white">
             {roomState.pin}
           </span>
-          <span className="text-[#2B5294]" aria-hidden="true">
+          <span className="text-[#52525B]" aria-hidden="true">
             ·
           </span>
           <span
             className={`font-mono-tabular text-[11px] font-bold px-2 py-0.5 rounded ${
               isPaused
-                ? 'bg-[#FACC15] text-[#061229] animate-paused-blink'
+                ? 'bg-[#FACC15] text-[#0D0D0D] animate-paused-blink'
                 : isReplay
-                  ? 'bg-[#38BDF8] text-[#061229]'
-                  : 'bg-[#102A56] text-[#7DD3FC] border border-[#2B5294]'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                  : 'bg-[#222222] text-[#62A9F1] border border-[#3A3A3A]'
             }`}
           >
             {roomState.mode}
           </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#BAE6FD]">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#D4D4D8]">
             {role}
           </span>
         </div>
 
-        {/* Center/Right: Jersey Dropdown, Audio Toggles, Optional View Toggle, Coach Tools (Coach only), Leave */}
         <div className="flex items-center gap-1.5 shrink-0">
           <select
             aria-label="Select jersey"
             value={currentJerseyValue}
             onChange={(e) => handleJerseyChange(e.target.value)}
-            className="h-9 px-2 rounded-lg bg-[#102A56] border border-[#2B5294] text-xs font-semibold text-white focus:border-[#38BDF8] focus:outline-none"
+            className="h-9 px-2 rounded-lg bg-[#222222] border border-[#3A3A3A] text-xs font-semibold text-white focus:border-[#62A9F1] focus:outline-none"
           >
             {jerseyOptions.map((opt) => (
               <option key={opt.value} value={opt.value} disabled={opt.disabled}>
@@ -376,10 +369,10 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             title={isMicLocked ? 'Muted by Coach' : micOn ? 'Mute mic' : 'Turn mic on'}
             className={`h-9 min-w-[40px] px-2.5 rounded-lg border flex items-center justify-center gap-1 text-xs font-semibold transition-colors ${
               isMicLocked
-                ? 'bg-[#061229] text-[#F87171]/60 border-[#1B3B73] cursor-not-allowed'
+                ? 'bg-[#0D0D0D] text-[#F87171]/60 border-[#2E2E2E] cursor-not-allowed'
                 : micOn
-                  ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                  : 'bg-[#222222] text-[#D4D4D8] border-[#3A3A3A] hover:border-[#62A9F1]'
             }`}
           >
             {micOn && !isMicLocked ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
@@ -391,14 +384,13 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             title={soundOn ? 'Mute audio' : 'Enable audio'}
             className={`h-9 min-w-[40px] px-2.5 rounded-lg border flex items-center justify-center text-xs font-semibold transition-colors ${
               soundOn
-                ? 'bg-[#102A56] text-[#38BDF8] border-[#2B5294] hover:border-[#38BDF8]'
-                : 'bg-[#061229] text-[#BAE6FD]/50 border-[#1B3B73]'
+                ? 'bg-[#222222] text-[#62A9F1] border-[#3A3A3A] hover:border-[#62A9F1]'
+                : 'bg-[#0D0D0D] text-[#71717A] border-[#2E2E2E]'
             }`}
           >
             {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          {/* Optional Field+Controller toggle ONLY for link/code joiners (never QR players) */}
           {canTogglePitchView && (
             <button
               type="button"
@@ -406,8 +398,8 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
               title="Toggle mini field view"
               className={`h-9 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-colors ${
                 showPitchWithController
-                  ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                  : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                  : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -417,12 +409,11 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             </button>
           )}
 
-          {/* Coach Tools Button — STRICTLY hidden for Players */}
           {role === 'coach' && (
             <button
               type="button"
               onClick={() => setCoachDrawerOpen(true)}
-              className="h-9 px-3 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] text-[#061229] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+              className="h-9 px-3 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Coach Tools
@@ -433,7 +424,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             type="button"
             onClick={onLeave}
             title="Leave room"
-            className="h-9 px-2.5 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#F87171] text-xs font-semibold text-[#F0F9FF] hover:text-[#F87171] flex items-center gap-1 whitespace-nowrap"
+            className="h-9 px-2.5 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#F87171] text-xs font-semibold text-white hover:text-[#F87171] flex items-center gap-1 whitespace-nowrap"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Leave</span>
@@ -441,7 +432,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         </div>
       </div>
 
-      {/* Flashing PAUSED Lockout Notice */}
       {isPaused && (
         <div className="bg-[#FACC15]/15 border-b border-[#FACC15]/40 px-3 py-1 flex items-center justify-center gap-2 text-xs font-bold text-[#FACC15] shrink-0">
           <Pause className="w-3.5 h-3.5 animate-paused-blink" />
@@ -457,10 +447,9 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         </div>
       )}
 
-      {/* Optional Mini Pitch View (Only when toggled by non-QR player or coach, OR when Ball Tap Mode is active for tap targeting) */}
-      {(showPitchWithController && canTogglePitchView) && (
+      {showPitchWithController && canTogglePitchView && (
         <div className="px-3 pt-2 flex items-center justify-center shrink-0">
-          <div className="w-full max-w-md aspect-video rounded-lg overflow-hidden border border-[#2B5294] bg-[#0B3D20]">
+          <div className="w-full max-w-md aspect-video rounded-lg overflow-hidden border border-[#3A3A3A] bg-[#0B3D20]">
             <PitchCanvas
               roomState={roomState}
               selfClientId={selfClientId}
@@ -483,26 +472,24 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             onPointerUp={handleStickUp}
             onPointerCancel={handleStickUp}
             aria-label="Movement thumbstick"
-            className={`relative rounded-full bg-[#0A1D3D] border-2 border-[#2B5294] shadow-inner flex items-center justify-center touch-gamepad cursor-pointer ${
+            className={`relative rounded-full bg-[#181818] border-2 border-[#3A3A3A] shadow-inner flex items-center justify-center touch-gamepad cursor-pointer ${
               compactFrame ? 'w-32 h-32' : 'w-36 h-36 sm:w-44 sm:h-44'
             } ${isPaused || isReplay || !selfPlayer ? 'opacity-50' : ''}`}
           >
-            {/* Crosshair guide rings */}
-            <div className="pointer-events-none absolute inset-3 rounded-full border border-[#1B3B73]" />
-            <div className="pointer-events-none absolute w-px h-full bg-[#1B3B73]/50" />
-            <div className="pointer-events-none absolute h-px w-full bg-[#1B3B73]/50" />
+            <div className="pointer-events-none absolute inset-3 rounded-full border border-[#2E2E2E]" />
+            <div className="pointer-events-none absolute w-px h-full bg-[#2E2E2E]" />
+            <div className="pointer-events-none absolute h-px w-full bg-[#2E2E2E]" />
 
-            {/* Thumbstick Cap */}
             <div
-              className="pointer-events-none w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#102A56] border-2 border-[#38BDF8] shadow-lg flex items-center justify-center transition-transform duration-75"
+              className="pointer-events-none w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#222222] border-2 border-[#62A9F1] shadow-lg flex items-center justify-center transition-transform duration-75"
               style={{
                 transform: `translate3d(${stickOffset.x}px, ${stickOffset.y}px, 0)`,
               }}
             >
-              <div className="w-5 h-5 rounded-full bg-[#38BDF8]/30 border border-[#7DD3FC]" />
+              <div className="w-5 h-5 rounded-full bg-[#62A9F1]/25 border border-[#85BEFA]" />
             </div>
           </div>
-          <span className="text-[11px] font-medium text-[#BAE6FD]">
+          <span className="text-[11px] font-medium text-[#D4D4D8]">
             {selfPlayer
               ? `${selfPlayer.team === 'home' ? 'Blue' : 'Red'} #${selfPlayer.jersey} · Run`
               : 'Observer Mode'}
@@ -514,15 +501,15 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           <div
             className={`w-12 h-8 rounded-full border-2 flex items-center justify-center transition-colors ${
               hasBall
-                ? 'bg-[#FACC15] border-[#FFFFFF] text-[#061229] shadow-lg'
-                : 'bg-[#0A1D3D] border-[#1B3B73] text-[#7DD3FC]'
+                ? 'bg-[#FACC15] border-[#FFFFFF] text-[#0D0D0D] shadow-lg'
+                : 'bg-[#181818] border-[#2E2E2E] text-[#62A9F1]'
             }`}
           >
             <span className="font-mono-tabular text-[11px] font-bold">
               {hasBall ? 'BALL' : 'OPEN'}
             </span>
           </div>
-          <span className="text-[11px] text-[#BAE6FD] max-w-[140px]">
+          <span className="text-[11px] text-[#A1A1AA] max-w-[140px]">
             {hasBall
               ? 'Carrying ball — Pass L/R or Kick'
               : selfPlayer
@@ -554,11 +541,11 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                     aimY,
                   });
                 }}
-                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#102A56] active:scale-95 active:bg-[#38BDF8] active:text-[#061229] border-2 border-[#38BDF8] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#62A9F1] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
               >
                 {aimAngleDeg !== null ? (
                   <ArrowRight
-                    className="w-5 h-5 text-[#FACC15] transition-transform duration-75"
+                    className="w-5 h-5 text-[#62A9F1] transition-transform duration-75"
                     style={{ transform: `rotate(${aimAngleDeg}deg)` }}
                   />
                 ) : (
@@ -590,7 +577,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                   unlockAudio();
                   send({ type: 'player:pass', direction: 'left' });
                 }}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#102A56] active:scale-95 active:bg-[#38BDF8] active:text-[#061229] border-2 border-[#7DD3FC] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" />
                 <span className="font-display text-[10px] font-bold">PASS L</span>
@@ -607,7 +594,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                   unlockAudio();
                   send({ type: 'player:pass', direction: 'right' });
                 }}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#102A56] active:scale-95 active:bg-[#38BDF8] active:text-[#061229] border-2 border-[#7DD3FC] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
               >
                 <ArrowRight className="w-5 h-5" />
                 <span className="font-display text-[10px] font-bold">PASS R</span>
@@ -628,8 +615,8 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                 }}
                 className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 active:scale-95 flex flex-col items-center justify-center gap-0.5 shadow-lg touch-gamepad transition-all cursor-pointer ${
                   ballTapMode
-                    ? 'bg-[#FACC15] text-[#061229] border-white'
-                    : 'bg-[#0A1D3D] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D] border-white'
+                    : 'bg-[#181818] text-[#D4D4D8] border-[#3A3A3A] hover:border-[#62A9F1]'
                 }`}
               >
                 <Crosshair className="w-5 h-5" />
@@ -642,7 +629,6 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         </div>
       </div>
 
-      {/* Coach-Only Tactical Board Overlay */}
       {role === 'coach' && coachDrawerOpen && (
         <CoachDrawer
           roomState={roomState}

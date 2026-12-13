@@ -56,7 +56,7 @@ const LINEOUT_SIZES: LineoutSize[] = [3, 4, 5, 6, 7];
 
 const DRAW_COLORS: Array<{ color: DrawingColor; label: string }> = [
   { color: '#FACC15', label: 'Yellow' },
-  { color: '#38BDF8', label: 'Light Blue' },
+  { color: '#62A9F1', label: 'Light Blue' },
   { color: '#EF4444', label: 'Red' },
   { color: '#FFFFFF', label: 'White' },
 ];
@@ -126,9 +126,9 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#061229]/96 backdrop-blur-md flex flex-col text-white overflow-hidden">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[#0A1D3D] border-b border-[#1B3B73] shrink-0 overflow-x-auto">
+    <div className="fixed inset-0 z-50 bg-[#0D0D0D]/97 backdrop-blur-md flex flex-col text-white overflow-hidden">
+      {/* Top Bar (#181818 blends cleanly with CN logo) */}
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[#181818] border-b border-[#2E2E2E] shrink-0 overflow-x-auto">
         <div className="flex items-center gap-2.5 shrink-0">
           <img
             src="/assets/aistudio/coach_neps_logo_51f620c7.png"
@@ -138,14 +138,14 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
           <span className="font-display font-bold text-sm text-white whitespace-nowrap hidden sm:inline">
             Coach Tools
           </span>
-          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#061229] border border-[#1B3B73]">
+          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E]">
             <button
               type="button"
               onClick={() => setActiveTab('presets')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'presets'
-                  ? 'bg-[#38BDF8] text-[#061229]'
-                  : 'text-[#BAE6FD] hover:text-white'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                  : 'text-[#D4D4D8] hover:text-white'
               }`}
             >
               Phase & Presets
@@ -155,8 +155,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               onClick={() => setActiveTab('board')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'board'
-                  ? 'bg-[#38BDF8] text-[#061229]'
-                  : 'text-[#BAE6FD] hover:text-white'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                  : 'text-[#D4D4D8] hover:text-white'
               }`}
             >
               Pitch & Draw
@@ -166,8 +166,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               onClick={() => setActiveTab('squad')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 activeTab === 'squad'
-                  ? 'bg-[#38BDF8] text-[#061229]'
-                  : 'text-[#BAE6FD] hover:text-white'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                  : 'text-[#D4D4D8] hover:text-white'
               }`}
             >
               Squad Setup
@@ -182,8 +182,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             onClick={() => send({ type: 'coach:set_paused', paused: !isPaused })}
             className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
               isPaused
-                ? 'bg-[#FACC15] text-[#061229] border-[#FACC15]'
-                : 'bg-[#102A56] text-white border-[#2B5294] hover:border-[#38BDF8]'
+                ? 'bg-[#FACC15] text-[#0D0D0D] border-[#FACC15]'
+                : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
             }`}
           >
             {isPaused ? (
@@ -200,7 +200,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
               roomState.muteAll
                 ? 'bg-[#EF4444] text-white border-[#F87171]'
-                : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
             }`}
           >
             <MicOff className="w-3.5 h-3.5" />
@@ -210,7 +210,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#38BDF8] text-xs font-semibold text-white flex items-center gap-1 whitespace-nowrap"
+            className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-1 whitespace-nowrap"
           >
             <X className="w-4 h-4" />
             Gamepad
@@ -218,18 +218,18 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
         </div>
       </div>
 
-      {/* Tab 1: Phase & Presets (Scrum, Lineout, Kick-off, 22m Dropout, Goal Line Dropout + Side + Zones + Lineout Sizes) */}
+      {/* Tab 1: Phase & Presets */}
       {activeTab === 'presets' && (
         <div className="flex-1 overflow-y-auto p-3 sm:p-4">
           <div className="max-w-4xl mx-auto flex flex-col gap-3">
             {/* Phase Selector */}
-            <div className="bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3.5">
+            <div className="bg-[#181818] border border-[#2E2E2E] rounded-xl p-3.5">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <h3 className="font-display font-bold text-sm text-white">Phase</h3>
                 <button
                   type="button"
                   onClick={() => send({ type: 'coach:reset_formation' })}
-                  className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#061229] text-xs font-bold flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Snap / Reset Formation
@@ -243,8 +243,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     onClick={() => selectPhase(p.value)}
                     className={`h-11 px-3 rounded-lg text-xs font-semibold border transition-colors ${
                       currentPhase === p.value
-                        ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                        : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                        ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                        : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                     }`}
                   >
                     {p.label}
@@ -253,9 +253,9 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               </div>
             </div>
 
-            {/* Side Selector (Left / Center / Right for Scrums, Left / Right for Lineouts) */}
+            {/* Side Selector */}
             {(isScrum || isLineout) && (
-              <div className="bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3.5">
+              <div className="bg-[#181818] border border-[#2E2E2E] rounded-xl p-3.5">
                 <h3 className="font-display font-bold text-sm text-white mb-2">
                   {isScrum ? 'Scrum Field Side' : 'Lineout Touchline Side'}
                 </h3>
@@ -273,8 +273,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                       roomState.config.formation === 'scrum_left' ||
                       roomState.config.formation === 'lineout_left'
-                        ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                        : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                        ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                        : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                     }`}
                   >
                     {isScrum ? 'Left Side (15m)' : 'Left Side Touchline'}
@@ -291,8 +291,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                       }
                       className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                         roomState.config.formation === 'scrum_center'
-                          ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                          : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                          ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                          : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                       }`}
                     >
                       Center Field
@@ -312,8 +312,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                       roomState.config.formation === 'scrum_right' ||
                       roomState.config.formation === 'lineout_right'
-                        ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                        : 'bg-[#102A56] text-[#F0F9FF] border-[#2B5294] hover:border-[#38BDF8]'
+                        ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                        : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                     }`}
                   >
                     {isScrum ? 'Right Side (15m)' : 'Right Side Touchline'}
@@ -324,7 +324,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
 
             {/* Field Line / Zone Selector */}
             {showZoneSelector && (
-              <div className="bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3.5">
+              <div className="bg-[#181818] border border-[#2E2E2E] rounded-xl p-3.5">
                 <h3 className="font-display font-bold text-sm text-white mb-2">
                   Field Line Position
                 </h3>
@@ -338,8 +338,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                       }
                       className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                         roomState.config.zone === z.value
-                          ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                          : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294] hover:border-[#38BDF8]'
+                          ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                          : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
                       }`}
                     >
                       {z.label}
@@ -349,16 +349,14 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               </div>
             )}
 
-            {/* Lineout Size & Involved Players (Visible when Lineout Phase selected) */}
+            {/* Lineout Size & Involved Players */}
             {isLineout && (
-              <div className="bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3.5">
+              <div className="bg-[#181818] border border-[#2E2E2E] rounded-xl p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <h3 className="font-display font-bold text-sm text-white">
-                    Lineout Numbers
-                  </h3>
-                  <span className="text-xs text-[#BAE6FD]">
+                  <h3 className="font-display font-bold text-sm text-white">Lineout Numbers</h3>
+                  <span className="text-xs text-[#D4D4D8]">
                     Thrower #2 · Receiver #9 · Active jumpers:{' '}
-                    <span className="font-mono-tabular font-bold text-[#FACC15]">
+                    <span className="font-mono-tabular font-bold text-[#62A9F1]">
                       {LINEOUT_NUMBERS[roomState.config.lineoutSize].join(', ')}
                     </span>
                   </span>
@@ -373,14 +371,14 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                       }
                       className={`py-2 px-2.5 rounded-lg border flex flex-col items-center justify-center gap-0.5 transition-colors ${
                         roomState.config.lineoutSize === sz
-                          ? 'bg-[#FACC15] text-[#061229] border-[#FACC15]'
-                          : 'bg-[#102A56] text-white border-[#2B5294] hover:border-[#38BDF8]'
+                          ? 'bg-[#FFFFFF] text-[#0D0D0D] border-[#FFFFFF]'
+                          : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
                       }`}
                     >
                       <span className="font-mono-tabular text-xs font-bold">{sz}-Man</span>
                       <span
                         className={`font-mono-tabular text-[11px] ${
-                          roomState.config.lineoutSize === sz ? 'text-[#061229]' : 'text-[#BAE6FD]'
+                          roomState.config.lineoutSize === sz ? 'text-[#27272A]' : 'text-[#A1A1AA]'
                         }`}
                       >
                         ({LINEOUT_NUMBERS[sz].join(',')})
@@ -397,9 +395,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
       {/* Tab 2: Pitch & Draw */}
       {activeTab === 'board' && (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 p-3 overflow-y-auto">
-          {/* Interactive 16:9 Coach Pitch */}
           <div className="flex-1 min-h-0 flex items-center justify-center">
-            <div className="w-full max-w-4xl aspect-video rounded-xl overflow-hidden border border-[#2B5294] shadow-xl bg-[#0B3D20]">
+            <div className="w-full max-w-4xl aspect-video rounded-xl overflow-hidden border border-[#3A3A3A] shadow-xl bg-[#0B3D20]">
               <PitchCanvas
                 roomState={roomState}
                 selfClientId={selfClientId}
@@ -413,10 +410,9 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             </div>
           </div>
 
-          {/* Right/Bottom Compact Tool Strip */}
-          <div className="w-full lg:w-64 shrink-0 flex flex-col gap-2.5 bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-3">
+          <div className="w-full lg:w-64 shrink-0 flex flex-col gap-2.5 bg-[#181818] border border-[#2E2E2E] rounded-xl p-3">
             <div>
-              <div className="text-[11px] font-medium text-[#BAE6FD] mb-1.5">
+              <div className="text-[11px] font-medium text-[#D4D4D8] mb-1.5">
                 Telestrator & Position
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -425,8 +421,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   onClick={() => setTool('drag')}
                   className={`h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 border transition-colors ${
                     tool === 'drag'
-                      ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                      : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                      ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                      : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A]'
                   }`}
                 >
                   <Hand className="w-3.5 h-3.5" />
@@ -437,8 +433,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   onClick={() => setTool('arrow')}
                   className={`h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 border transition-colors ${
                     tool === 'arrow'
-                      ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                      : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                      ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                      : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A]'
                   }`}
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -449,8 +445,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   onClick={() => setTool('pen')}
                   className={`h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 border transition-colors ${
                     tool === 'pen'
-                      ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                      : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                      ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                      : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A]'
                   }`}
                 >
                   <PenTool className="w-3.5 h-3.5" />
@@ -468,7 +464,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     title={c.label}
                     onClick={() => setDrawColor(c.color)}
                     className={`w-7 h-7 rounded-full border-2 transition-transform ${
-                      drawColor === c.color ? 'border-white scale-110' : 'border-[#2B5294]'
+                      drawColor === c.color ? 'border-white scale-110' : 'border-[#3A3A3A]'
                     }`}
                     style={{ backgroundColor: c.color }}
                   />
@@ -480,7 +476,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   onClick={() => send({ type: 'coach:undo_drawing' })}
                   disabled={roomState.drawings.length === 0}
                   title="Undo last drawing"
-                  className="h-8 px-2.5 rounded-lg bg-[#102A56] border border-[#2B5294] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1"
+                  className="h-8 px-2.5 rounded-lg bg-[#222222] border border-[#3A3A3A] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                 </button>
@@ -489,7 +485,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   onClick={() => send({ type: 'coach:clear_drawings' })}
                   disabled={roomState.drawings.length === 0}
                   title="Clear all drawings"
-                  className="h-8 px-2.5 rounded-lg bg-[#102A56] border border-[#2B5294] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1"
+                  className="h-8 px-2.5 rounded-lg bg-[#222222] border border-[#3A3A3A] disabled:opacity-40 text-xs font-semibold text-white flex items-center gap-1"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                 </button>
@@ -497,8 +493,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             </div>
 
             {/* 30Hz Record & Replay Controls */}
-            <div className="border-t border-[#1B3B73] pt-2.5 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[11px] text-[#BAE6FD]">
+            <div className="border-t border-[#2E2E2E] pt-2.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between text-[11px] text-[#D4D4D8]">
                 <span>30Hz Record & Replay</span>
                 <span className="font-mono-tabular text-white">
                   {(roomState.recordFrameCount / 30).toFixed(1)}s
@@ -510,7 +506,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => send({ type: 'coach:record_start' })}
-                    className="h-9 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#EF4444] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                    className="h-9 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#EF4444] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                   >
                     <CircleDot className="w-3.5 h-3.5 text-[#EF4444]" />
                     Record
@@ -531,16 +527,16 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     type="button"
                     disabled={roomState.recordFrameCount === 0}
                     onClick={() => send({ type: 'coach:replay_enter' })}
-                    className="h-9 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#38BDF8] disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                    className="h-9 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                   >
-                    <Video className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <Video className="w-3.5 h-3.5 text-[#62A9F1]" />
                     Replay
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => send({ type: 'coach:replay_exit' })}
-                    className="h-9 rounded-lg bg-[#38BDF8] text-xs font-bold text-[#061229] flex items-center justify-center gap-1.5"
+                    className="h-9 rounded-lg bg-[#62A9F1] text-xs font-bold text-[#0D0D0D] flex items-center justify-center gap-1.5"
                   >
                     Exit Replay
                   </button>
@@ -548,7 +544,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               </div>
 
               {isReplay && roomState.recordFrameCount > 0 && (
-                <div className="flex flex-col gap-1.5 bg-[#061229] border border-[#1B3B73] rounded-lg p-2">
+                <div className="flex flex-col gap-1.5 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg p-2">
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
@@ -558,7 +554,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                           playing: !roomState.replayPlaying,
                         })
                       }
-                      className="h-8 px-2.5 rounded bg-[#38BDF8] text-[#061229] text-xs font-bold flex items-center gap-1"
+                      className="h-8 px-2.5 rounded bg-[#62A9F1] text-[#0D0D0D] text-xs font-bold flex items-center gap-1"
                     >
                       {roomState.replayPlaying ? (
                         <>
@@ -570,7 +566,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                         </>
                       )}
                     </button>
-                    <span className="font-mono-tabular text-[11px] text-[#BAE6FD]">
+                    <span className="font-mono-tabular text-[11px] text-[#D4D4D8]">
                       {(roomState.replayIndex / 30).toFixed(1)}s /{' '}
                       {(roomState.recordFrameCount / 30).toFixed(1)}s
                     </span>
@@ -583,7 +579,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     onChange={(e) =>
                       send({ type: 'coach:replay_scrub', index: Number(e.target.value) })
                     }
-                    className="w-full accent-[#38BDF8]"
+                    className="w-full accent-[#62A9F1]"
                   />
                 </div>
               )}
@@ -592,9 +588,9 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             <button
               type="button"
               onClick={() => send({ type: 'coach:reset_formation' })}
-              className="mt-auto h-9 rounded-lg bg-[#102A56] border border-[#2B5294] hover:border-[#38BDF8] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              className="mt-auto h-9 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#62A9F1]" />
               Reset Formation
             </button>
           </div>
@@ -604,7 +600,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
       {/* Tab 3: Squad Setup */}
       {activeTab === 'squad' && (
         <div className="flex-1 overflow-y-auto p-4">
-          <div className="max-w-2xl mx-auto bg-[#0A1D3D] border border-[#1B3B73] rounded-xl p-4 flex flex-col gap-4">
+          <div className="max-w-2xl mx-auto bg-[#181818] border border-[#2E2E2E] rounded-xl p-4 flex flex-col gap-4">
             <h3 className="font-display font-bold text-sm text-white">Squad Configuration</h3>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -612,8 +608,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                 onClick={() => send({ type: 'coach:update_config', config: { twoTeams: true } })}
                 className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                   roomState.config.twoTeams
-                    ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                    : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                    : 'bg-[#222222] text-[#D4D4D8] border-[#3A3A3A]'
                 }`}
               >
                 2 Teams (Blue vs Red)
@@ -623,8 +619,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                 onClick={() => send({ type: 'coach:update_config', config: { twoTeams: false } })}
                 className={`h-10 rounded-lg text-xs font-semibold border transition-colors ${
                   !roomState.config.twoTeams
-                    ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                    : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                    : 'bg-[#222222] text-[#D4D4D8] border-[#3A3A3A]'
                 }`}
               >
                 1 Team Only (Blue)
@@ -632,7 +628,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs text-[#BAE6FD] mb-2">
+              <div className="flex items-center justify-between text-xs text-[#D4D4D8] mb-2">
                 <span>Players per Team</span>
                 <span className="font-mono-tabular font-bold text-white">
                   {roomState.config.playersPerTeam}v
@@ -649,8 +645,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     }
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                       roomState.config.playersPerTeam === preset
-                        ? 'bg-[#38BDF8] text-[#061229] border-[#38BDF8]'
-                        : 'bg-[#102A56] text-[#BAE6FD] border-[#2B5294]'
+                        ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                        : 'bg-[#222222] text-[#D4D4D8] border-[#3A3A3A]'
                     }`}
                   >
                     {preset === 15 ? '15s Full XV' : `${preset}s`}
@@ -668,7 +664,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     config: { playersPerTeam: Number(e.target.value) },
                   })
                 }
-                className="w-full accent-[#38BDF8]"
+                className="w-full accent-[#62A9F1]"
               />
             </div>
           </div>

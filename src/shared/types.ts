@@ -27,22 +27,22 @@ export const PITCH_BOUNDS = {
 } as const;
 
 export const COLORS = {
-  NAVY_DEEP: '#061229',
-  NAVY_CARD: '#0A1D3D',
-  NAVY_SURFACE: '#102A56',
-  NAVY_BORDER: '#1B3B73',
-  NAVY_BORDER_BRIGHT: '#2B5294',
-  SKY: '#38BDF8',
-  SKY_LIGHT: '#7DD3FC',
-  SKY_MUTED: '#BAE6FD',
+  BLACK_DEEP: '#0D0D0D',
+  BLACK_CARD: '#181818',
+  BLACK_SURFACE: '#222222',
+  BLACK_BORDER: '#2E2E2E',
+  BLACK_BORDER_BRIGHT: '#424242',
+  LOGO_BLUE: '#62A9F1',
+  LOGO_BLUE_LIGHT: '#85BEFA',
+  LOGO_BLUE_MUTED: '#BFDBFE',
   TEXT: '#FFFFFF',
-  TEXT_SUBTLE: '#F0F9FF',
+  TEXT_SUBTLE: '#E4E4E7',
   ALERT: '#F87171',
   TURF_SURROUND: '#0B3D20',
   TURF_STRIPE_LIGHT: '#15803D',
   TURF_STRIPE_DARK: '#166534',
-  HOME_JERSEY: '#38BDF8',
-  HOME_NUMBER: '#061229',
+  HOME_JERSEY: '#62A9F1',
+  HOME_NUMBER: '#0D0D0D',
   AWAY_JERSEY: '#EF4444',
   AWAY_NUMBER: '#FFFFFF',
   GOLD: '#FACC15',
@@ -71,7 +71,7 @@ export type FieldZone =
   | 'opp22'
   | 'opp5';
 export type LineoutSize = 3 | 4 | 5 | 6 | 7;
-export type DrawingColor = '#FACC15' | '#38BDF8' | '#EF4444' | '#FFFFFF';
+export type DrawingColor = '#FACC15' | '#62A9F1' | '#EF4444' | '#FFFFFF';
 
 export interface PitchPlayer {
   id: string; // e.g. 'home-10' or 'away-7'

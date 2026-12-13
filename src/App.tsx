@@ -41,7 +41,6 @@ export default function App() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [mobileHostMode, setMobileHostMode] = useState(false);
 
-  // Separate WebRTC handler ref for controller socket
   const rtcHandlerRef = useRef<((fromClientId: string, signal: unknown) => void) | null>(null);
   const registerRtcHandler = useCallback(
     (handler: (fromClientId: string, signal: unknown) => void) => {
@@ -50,7 +49,7 @@ export default function App() {
     [],
   );
 
-  // 1. TV Broadcast Host WebSocket (active in 'split', 'tv', or mobileHostMode)
+  // 1. TV Broadcast Host WebSocket
   const hostSocket = useRoomSocket();
   const hostEnabled = layoutMode === 'split' || layoutMode === 'tv' || mobileHostMode;
 
@@ -64,12 +63,11 @@ export default function App() {
     }
   }, [hostEnabled, hostSocket.connected, hostSocket.attachment, hostSocket.send, urlPin]);
 
-  // 2. Phone Controller WebSocket (independent live client!)
+  // 2. Phone Controller WebSocket
   const controllerSocket = useRoomSocket({
     onRtcSignal: (fromId, signal) => rtcHandlerRef.current?.(fromId, signal),
   });
 
-  // Track viewport size for automatic mobile controller fallback when no URL view forced
   useEffect(() => {
     const onResize = () => {
       const mobile = window.innerWidth < 860;
@@ -120,12 +118,12 @@ export default function App() {
     });
   };
 
-  // Pure Mobile / QR-Scan Full-Screen Controller Mode (with optional Host TV toggle when not from QR)
+  // Pure Mobile / QR-Scan Full-Screen Controller Mode
   if (isMobileViewport || urlView === 'controller') {
     if (mobileHostMode && !joinedViaQr && urlView !== 'controller') {
       return (
-        <main className="w-screen h-[100dvh] bg-[#061229] flex flex-col items-center justify-between p-3 gap-3 overflow-hidden">
-          <div className="w-full flex items-center justify-between gap-2 shrink-0">
+        <main className="w-screen h-[100dvh] bg-[#0D0D0D] flex flex-col items-center justify-between p-3 gap-3 overflow-hidden">
+          <div className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#181818] border border-[#2E2E2E] shrink-0">
             <img
               src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
               alt="Pitch Tactics"
@@ -134,9 +132,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileHostMode(false)}
-              className="h-9 px-3 rounded-lg bg-[#102A56] border border-[#2B5294] text-xs font-semibold text-white flex items-center gap-1.5"
+              className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-1.5"
             >
-              <Smartphone className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <Smartphone className="w-3.5 h-3.5 text-[#62A9F1]" />
               Back to Join Pad
             </button>
           </div>
@@ -153,7 +151,7 @@ export default function App() {
       controllerSocket.roomState;
 
     return (
-      <main className="w-screen h-[100dvh] bg-[#061229] overflow-hidden">
+      <main className="w-screen h-[100dvh] bg-[#0D0D0D] overflow-hidden">
         {isJoined && controllerSocket.roomState && controllerSocket.attachment ? (
           <PhoneController
             roomState={controllerSocket.roomState}
@@ -189,9 +187,9 @@ export default function App() {
     controllerSocket.roomState;
 
   return (
-    <div className="min-h-screen bg-[#061229] text-white flex flex-col">
-      {/* Clean 3-Zone Desktop Top Bar */}
-      <header className="flex items-center justify-between gap-8 px-6 py-2.5 bg-[#0A1D3D] border-b border-[#1B3B73] shrink-0">
+    <div className="min-h-screen bg-[#0D0D0D] text-white flex flex-col">
+      {/* Clean 3-Zone Desktop Top Bar (#181818 matches CN logo background seamlessly) */}
+      <header className="flex items-center justify-between gap-8 px-6 py-2.5 bg-[#181818] border-b border-[#2E2E2E] shrink-0">
         {/* Zone 1: Brand Wordmark & Attached Logo */}
         <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
           <img
@@ -204,15 +202,15 @@ export default function App() {
         {/* Zone 2: View Mode Segmented Control */}
         <nav
           aria-label="Preview Layout"
-          className="flex items-center gap-1 p-1 rounded-xl bg-[#061229] border border-[#1B3B73] shrink-0"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] shrink-0"
         >
           <button
             type="button"
             onClick={() => setLayoutMode('split')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               layoutMode === 'split'
-                ? 'bg-[#38BDF8] text-[#061229]'
-                : 'text-[#BAE6FD] hover:text-white'
+                ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                : 'text-[#D4D4D8] hover:text-white'
             }`}
           >
             <SplitSquareVertical className="w-3.5 h-3.5" />
@@ -223,8 +221,8 @@ export default function App() {
             onClick={() => setLayoutMode('tv')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               layoutMode === 'tv'
-                ? 'bg-[#38BDF8] text-[#061229]'
-                : 'text-[#BAE6FD] hover:text-white'
+                ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                : 'text-[#D4D4D8] hover:text-white'
             }`}
           >
             <Monitor className="w-3.5 h-3.5" />
@@ -235,8 +233,8 @@ export default function App() {
             onClick={() => setLayoutMode('controller')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               layoutMode === 'controller'
-                ? 'bg-[#38BDF8] text-[#061229]'
-                : 'text-[#BAE6FD] hover:text-white'
+                ? 'bg-[#62A9F1] text-[#0D0D0D]'
+                : 'text-[#D4D4D8] hover:text-white'
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
@@ -250,16 +248,16 @@ export default function App() {
             <button
               type="button"
               onClick={handleCopyInviteLink}
-              className="h-9 px-3.5 rounded-lg bg-[#102A56] hover:bg-[#1B3B73] border border-[#2B5294] text-xs font-semibold text-white flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-[#222222] hover:bg-[#2E2E2E] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedLink ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <Check className="w-3.5 h-3.5 text-[#62A9F1]" />
                   <span>Copied Link ({activePin})</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <Copy className="w-3.5 h-3.5 text-[#62A9F1]" />
                   <span>
                     Copy Join Link ·{' '}
                     <span className="font-mono-tabular font-bold">{activePin}</span>
@@ -277,7 +275,9 @@ export default function App() {
         {(layoutMode === 'split' || layoutMode === 'tv') && (
           <section
             aria-label="TV Broadcast Pitch"
-            className={layoutMode === 'tv' ? 'w-full max-w-6xl mx-auto my-auto' : 'w-full max-w-5xl mx-auto'}
+            className={
+              layoutMode === 'tv' ? 'w-full max-w-6xl mx-auto my-auto' : 'w-full max-w-5xl mx-auto'
+            }
           >
             <TVBroadcastView
               roomState={hostSocket.roomState}
@@ -295,15 +295,15 @@ export default function App() {
             }`}
           >
             {/* Realistic Landscape Phone Bezel */}
-            <div className="w-full max-w-[760px] rounded-[28px] p-3 bg-[#0A1D3D] border-2 border-[#2B5294] shadow-2xl flex items-center gap-2.5">
+            <div className="w-full max-w-[760px] rounded-[28px] p-3 bg-[#181818] border-2 border-[#3A3A3A] shadow-2xl flex items-center gap-2.5">
               {/* Left Phone Speaker/Camera Notch */}
               <div className="hidden sm:flex flex-col items-center justify-center gap-2 w-4 shrink-0">
-                <div className="w-2 h-2 rounded-full bg-[#1B3B73]" />
-                <div className="w-1.5 h-10 rounded-full bg-[#1B3B73]" />
+                <div className="w-2 h-2 rounded-full bg-[#2E2E2E]" />
+                <div className="w-1.5 h-10 rounded-full bg-[#2E2E2E]" />
               </div>
 
               {/* Phone Screen Viewport (Landscape aspect) */}
-              <div className="flex-1 h-[340px] sm:h-[360px] rounded-[18px] overflow-hidden border border-[#1B3B73] bg-[#061229]">
+              <div className="flex-1 h-[340px] sm:h-[360px] rounded-[18px] overflow-hidden border border-[#2E2E2E] bg-[#0D0D0D]">
                 {controllerJoined && controllerSocket.roomState && controllerSocket.attachment ? (
                   <PhoneController
                     roomState={controllerSocket.roomState}
@@ -328,7 +328,7 @@ export default function App() {
 
               {/* Right Phone Home Bar */}
               <div className="hidden sm:flex items-center justify-center w-2 shrink-0">
-                <div className="w-1 h-14 rounded-full bg-[#2B5294]" />
+                <div className="w-1 h-14 rounded-full bg-[#3A3A3A]" />
               </div>
             </div>
           </section>

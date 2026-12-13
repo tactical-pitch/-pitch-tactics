@@ -46,7 +46,7 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
       width: 240,
       margin: 1,
       color: {
-        dark: '#061229',
+        dark: '#0D0D0D',
         light: '#FFFFFF',
       },
       errorCorrectionLevel: 'M',
@@ -62,13 +62,13 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
 
   if (!roomState) {
     return (
-      <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#0A1D3D] border border-[#1B3B73] flex flex-col items-center justify-center gap-3">
+      <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] border border-[#2E2E2E] flex flex-col items-center justify-center gap-3">
         <img
           src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
           alt="Pitch Tactics"
-          className="h-10 w-auto object-contain opacity-90"
+          className="h-10 w-auto object-contain"
         />
-        <p className="text-sm text-[#BAE6FD]">Starting team room broadcast…</p>
+        <p className="text-sm text-[#D4D4D8]">Starting team room broadcast…</p>
       </div>
     );
   }
@@ -78,36 +78,36 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
   const totalReplaySeconds = (roomState.recordFrameCount / 30).toFixed(1);
 
   return (
-    <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#0B3D20] border border-[#1B3B73] shadow-2xl select-none">
+    <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#0B3D20] border border-[#2E2E2E] shadow-2xl select-none">
       {/* Pure 16:9 Broadcast Pitch — Zero Coach Controls */}
       <PitchCanvas roomState={roomState} selfClientId={selfClientId} interactionMode="none" />
 
       {/* Top-Left Broadcast Scorebug (Brand Mark + Match Context) */}
-      <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#061229]/88 border border-[#1B3B73] backdrop-blur-sm">
+      <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-3 px-3 py-1.5 rounded-lg bg-[#181818]/92 border border-[#3A3A3A] backdrop-blur-sm">
         <img
           src="/assets/aistudio/coach_neps_logo_51f620c7.png"
           alt="Pitch Tactics"
           className="h-6 w-6 rounded object-cover"
         />
-        <div className="flex items-center gap-2 text-xs text-[#F0F9FF]">
+        <div className="flex items-center gap-2 text-xs text-white">
           <span className="font-display font-bold tracking-tight text-white">Pitch Tactics</span>
-          <span className="text-[#2B5294]" aria-hidden="true">
+          <span className="text-[#52525B]" aria-hidden="true">
             ·
           </span>
-          <span className="text-[#BAE6FD]">
+          <span className="text-[#E4E4E7]">
             {FORMATION_LABEL[roomState.config.formation] ?? roomState.config.formation}
           </span>
-          <span className="text-[#2B5294]" aria-hidden="true">
+          <span className="text-[#52525B]" aria-hidden="true">
             ·
           </span>
-          <span className="text-[#7DD3FC]">
+          <span className="text-[#62A9F1] font-semibold">
             {ZONE_LABEL[roomState.config.zone] ?? roomState.config.zone}
           </span>
-          <span className="text-[#2B5294]" aria-hidden="true">
+          <span className="text-[#52525B]" aria-hidden="true">
             ·
           </span>
-          <span className="inline-flex items-center gap-1 font-mono-tabular text-[#FFFFFF]">
-            <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
+          <span className="inline-flex items-center gap-1 font-mono-tabular text-white">
+            <Users className="w-3.5 h-3.5 text-[#62A9F1]" />
             {memberCount}
           </span>
         </div>
@@ -115,7 +115,7 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
 
       {/* Top-Center Mode Banner: PAUSED / REPLAY / REC */}
       {roomState.mode === 'PAUSED' && (
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#061229]/95 border-2 border-[#FACC15] shadow-lg">
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#0D0D0D]/95 border-2 border-[#FACC15] shadow-lg">
           <Pause className="w-4 h-4 text-[#FACC15] animate-paused-blink" />
           <span className="font-mono-tabular text-sm font-bold tracking-widest text-[#FACC15] animate-paused-blink">
             PAUSED — COACH BRIEFING
@@ -124,8 +124,8 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
       )}
 
       {roomState.mode === 'REPLAY' && (
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-1.5 rounded-lg bg-[#061229]/92 border border-[#38BDF8] shadow-lg">
-          <Play className="w-3.5 h-3.5 text-[#38BDF8] fill-[#38BDF8]" />
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-1.5 rounded-lg bg-[#181818]/95 border border-[#62A9F1] shadow-lg">
+          <Play className="w-3.5 h-3.5 text-[#62A9F1] fill-[#62A9F1]" />
           <span className="font-mono-tabular text-xs font-bold tracking-wider text-white">
             REPLAY {replaySeconds}s / {totalReplaySeconds}s
           </span>
@@ -133,9 +133,9 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
       )}
 
       {roomState.recording && roomState.mode === 'LIVE' && (
-        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1 rounded-lg bg-[#061229]/90 border border-[#F87171]">
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1 rounded-lg bg-[#0D0D0D]/92 border border-[#EF4444]">
           <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]" />
-          <span className="font-mono-tabular text-xs font-bold tracking-wider text-[#FFFFFF]">
+          <span className="font-mono-tabular text-xs font-bold tracking-wider text-white">
             REC {(roomState.recordFrameCount / 30).toFixed(0)}s
           </span>
         </div>
@@ -146,7 +146,7 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
         type="button"
         onClick={() => setQrExpanded((prev) => !prev)}
         title={qrExpanded ? 'Minimize QR code' : 'Enlarge QR code for room'}
-        className={`group absolute transition-all duration-200 flex items-center gap-2.5 rounded-xl bg-[#061229]/92 border border-[#2B5294] hover:border-[#38BDF8] text-left shadow-xl backdrop-blur-sm ${
+        className={`group absolute transition-all duration-200 flex items-center gap-2.5 rounded-xl bg-[#181818]/94 border border-[#3A3A3A] hover:border-[#62A9F1] text-left shadow-xl backdrop-blur-sm ${
           qrExpanded
             ? 'bottom-4 right-4 p-4 flex-col items-center'
             : 'bottom-3 right-3 p-2'
@@ -159,22 +159,22 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
             className={`rounded-md bg-white p-1 ${qrExpanded ? 'w-40 h-40' : 'w-14 h-14'}`}
           />
         ) : (
-          <div className={`rounded bg-[#102A56] ${qrExpanded ? 'w-40 h-40' : 'w-14 h-14'}`} />
+          <div className={`rounded bg-[#222222] ${qrExpanded ? 'w-40 h-40' : 'w-14 h-14'}`} />
         )}
         <div className={qrExpanded ? 'text-center' : 'pr-1'}>
-          <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#BAE6FD]">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#D4D4D8]">
             <span>Scan to Join</span>
             {qrExpanded ? (
-              <Minimize2 className="w-3 h-3 text-[#7DD3FC]" />
+              <Minimize2 className="w-3 h-3 text-[#62A9F1]" />
             ) : (
-              <Maximize2 className="w-3 h-3 text-[#7DD3FC] opacity-70 group-hover:opacity-100" />
+              <Maximize2 className="w-3 h-3 text-[#62A9F1] opacity-80 group-hover:opacity-100" />
             )}
           </div>
           <div className="font-mono-tabular text-base font-bold tracking-widest text-white">
             {roomState.pin}
           </div>
           {qrExpanded && (
-            <div className="mt-1 text-[11px] text-[#7DD3FC]">
+            <div className="mt-1 text-[11px] text-[#62A9F1]">
               Point phone camera · No login needed
             </div>
           )}

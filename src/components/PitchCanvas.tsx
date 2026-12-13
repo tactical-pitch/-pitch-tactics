@@ -294,7 +294,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
         // Post pads
         for (const gy of [gy1, gy2]) {
           ctx.fillStyle = '#FFFFFF';
-          ctx.strokeStyle = COLORS.NAVY_DEEP;
+          ctx.strokeStyle = COLORS.BLACK_DEEP;
           ctx.lineWidth = Math.max(1.2, w * 0.0015);
           ctx.beginPath();
           ctx.arc(gx, gy, postR, 0, Math.PI * 2);
@@ -424,7 +424,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
           ctx.save();
           ctx.beginPath();
           ctx.arc(cx, cy, tokenRadius * 1.38, 0, Math.PI * 2);
-          ctx.strokeStyle = COLORS.NAVY_DEEP;
+          ctx.strokeStyle = COLORS.BLACK_DEEP;
           ctx.lineWidth = Math.max(3.5, tokenRadius * 0.34);
           ctx.stroke();
 
@@ -459,7 +459,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
         ctx.fillStyle = p.team === 'home' ? COLORS.HOME_JERSEY : COLORS.AWAY_JERSEY;
         ctx.fill();
         ctx.lineWidth = Math.max(1.5, tokenRadius * 0.12);
-        ctx.strokeStyle = p.team === 'home' ? COLORS.NAVY_DEEP : '#7F1D1D';
+        ctx.strokeStyle = p.team === 'home' ? COLORS.BLACK_DEEP : '#7F1D1D';
         ctx.stroke();
 
         // Jersey number
@@ -516,7 +516,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
       ctx.lineWidth = Math.max(1.8, rx * 0.2);
-      ctx.strokeStyle = COLORS.NAVY_DEEP;
+      ctx.strokeStyle = COLORS.BLACK_DEEP;
       ctx.stroke();
 
       // Subtle center seam stitch
@@ -524,7 +524,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
       ctx.moveTo(-rx * 0.45, 0);
       ctx.lineTo(rx * 0.45, 0);
       ctx.lineWidth = Math.max(1, rx * 0.11);
-      ctx.strokeStyle = COLORS.NAVY_DEEP;
+      ctx.strokeStyle = COLORS.BLACK_DEEP;
       ctx.stroke();
 
       ctx.restore();

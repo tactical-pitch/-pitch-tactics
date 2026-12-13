@@ -10,7 +10,7 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #061229;
+    background-color: #0d0d0d;
     color: #ffffff;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
