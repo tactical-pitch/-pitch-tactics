@@ -162,6 +162,7 @@ export interface RoomStatePayload {
   ball: BallState;
   drawings: TelestratorDrawing[];
   members: ConnectedMember[];
+  tvAudioListeners?: number;
   lastSoundEvent?: {
     id: number;
     type: 'whistle' | 'pass' | 'kick' | 'pickup';
@@ -187,6 +188,8 @@ export type ClientMessage =
       jersey: number | null;
     }
   | { type: 'member:audio_state'; micOn: boolean; soundOn: boolean }
+  | { type: 'host:sound_state'; soundOn: boolean }
+  | { type: 'member:voice_chunk'; sampleRate: number; pcmBase64: string }
   | { type: 'player:move'; vx: number; vy: number }
   | { type: 'player:pass'; direction: 'left' | 'right' }
   | { type: 'player:kick'; aimX: number; aimY: number }
@@ -220,4 +223,5 @@ export type ServerMessage =
   | { type: 'room:state'; state: RoomStatePayload }
   | { type: 'room:error'; message: string; code?: string }
   | { type: 'rtc:signal'; fromClientId: string; signal: unknown }
+  | { type: 'member:voice_chunk'; fromClientId: string; sampleRate: number; pcmBase64: string }
   | { type: 'pong' };

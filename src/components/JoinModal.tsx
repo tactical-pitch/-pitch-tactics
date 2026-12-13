@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Monitor, PlusCircle, Shield, User, Users } from 'lucide-react';
+import { unlockAudio } from '../lib/audio';
 import type { TeamSide, UserRole } from '../shared/types';
 
 interface TakenJerseyInfo {
@@ -118,6 +119,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    unlockAudio();
     onClearError?.();
     const isCoachCreating = role === 'coach' && createNewRoom;
     const cleanPin = pin.trim().toUpperCase();
@@ -161,7 +163,10 @@ export const JoinModal: React.FC<JoinModalProps> = ({
           {onHostTv && (
             <button
               type="button"
-              onClick={onHostTv}
+              onClick={() => {
+                unlockAudio();
+                onHostTv();
+              }}
               className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white hover:text-[#62A9F1] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
             >
               <Monitor className="w-3.5 h-3.5 text-[#62A9F1]" />

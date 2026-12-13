@@ -1,12 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { Maximize2, Minimize2, Pause, Play, Users } from 'lucide-react';
-import type { RoomStatePayload } from '../shared/types';
+import { Maximize2, Mic, Minimize2, Pause, Play, Users, Volume2, VolumeX } from 'lucide-react';
+import { playTacticalSound, SquadVoiceManager, unlockAudio } from '../lib/audio';
+import type { ClientMessage, RoomStatePayload } from '../shared/types';
 import { PitchCanvas } from './PitchCanvas';
 
 interface TVBroadcastViewProps {
   roomState: RoomStatePayload | null;
   selfClientId?: string | null;
+  hostClientId?: string | null;
+  suppressAudio?: boolean;
+  sendHost?: (msg: ClientMessage) => void;
+  registerHostRtcHandler?: (handler: (fromClientId: string, signal: unknown) => void) => void;
+  registerHostVoiceChunkHandler?: (
+    handler: (fromClientId: string, sampleRate: number, pcmBase64: string) => void,
+  ) => void;
 }
 
 const FORMATION_LABEL: Record<string, string> = {
@@ -30,9 +38,21 @@ const ZONE_LABEL: Record<string, string> = {
   opp5: 'Opp 5m',
 };
 
-export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, selfClientId = null }) => {
+export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({
+  roomState,
+  selfClientId = null,
+  hostClientId = null,
+  suppressAudio = false,
+  sendHost,
+  registerHostRtcHandler,
+  registerHostVoiceChunkHandler,
+}) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrExpanded, setQrExpanded] = useState(false);
+  const [tvSoundOn, setTvSoundOn] = useState(false);
+
+  const hostVoiceRef = useRef<SquadVoiceManager | null>(null);
+  const lastSoundIdRef = useRef<number>(0);
 
   const pin = roomState?.pin ?? '';
   const joinUrl = pin
@@ -60,6 +80,55 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
     };
   }, [joinUrl]);
 
+  useEffect(() => {
+    if (!sendHost) return;
+    const manager = new SquadVoiceManager({
+      sendSignal: (targetClientId, signal) => {
+        sendHost({ type: 'rtc:signal', targetClientId, signal });
+      },
+    });
+    hostVoiceRef.current = manager;
+    registerHostRtcHandler?.((fromId, signal) => {
+      manager.handleSignal(fromId, signal).catch(() => {});
+    });
+    registerHostVoiceChunkHandler?.((fromId, sampleRate, pcmBase64) => {
+      manager.handleVoiceChunk(fromId, sampleRate, pcmBase64);
+    });
+    return () => {
+      manager.destroy();
+      hostVoiceRef.current = null;
+    };
+  }, [sendHost, registerHostRtcHandler, registerHostVoiceChunkHandler]);
+
+  const effectiveSoundOn = tvSoundOn && !suppressAudio;
+
+  useEffect(() => {
+    hostVoiceRef.current?.setSoundEnabled(effectiveSoundOn);
+    if (sendHost) {
+      sendHost({ type: 'host:sound_state', soundOn: effectiveSoundOn });
+    }
+  }, [effectiveSoundOn, sendHost]);
+
+  useEffect(() => {
+    if (!roomState || !hostClientId) return;
+    if (!effectiveSoundOn) {
+      hostVoiceRef.current?.syncPeers([], hostClientId);
+      return;
+    }
+    hostVoiceRef.current?.syncPeers(roomState.members, hostClientId, {
+      forceInitiateAll: true,
+    });
+  }, [roomState, hostClientId, effectiveSoundOn]);
+
+  useEffect(() => {
+    const evt = roomState?.lastSoundEvent;
+    if (!evt || evt.id === lastSoundIdRef.current) return;
+    lastSoundIdRef.current = evt.id;
+    if (effectiveSoundOn) {
+      playTacticalSound(evt.type).catch(() => {});
+    }
+  }, [roomState?.lastSoundEvent, effectiveSoundOn]);
+
   if (!roomState) {
     return (
       <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] border border-[#2E2E2E] flex flex-col items-center justify-center gap-3">
@@ -74,6 +143,7 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
   }
 
   const memberCount = roomState.members.length;
+  const activeMicCount = roomState.members.filter((m) => m.micOn).length;
   const replaySeconds = (roomState.replayIndex / 30).toFixed(1);
   const totalReplaySeconds = (roomState.recordFrameCount / 30).toFixed(1);
 
@@ -110,8 +180,34 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({ roomState, sel
             <Users className="w-3.5 h-3.5 text-[#62A9F1]" />
             {memberCount}
           </span>
+          {activeMicCount > 0 && (
+            <span className="inline-flex items-center gap-1 font-mono-tabular text-[#62A9F1]">
+              <Mic className="w-3.5 h-3.5" />
+              {activeMicCount}
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Top-Right TV Speaker Toggle (when audio isn't already handled by co-located controller) */}
+      {sendHost && !suppressAudio && (
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            setTvSoundOn((prev) => !prev);
+          }}
+          title={tvSoundOn ? 'Mute TV Sound' : 'Enable TV Sound'}
+          className={`absolute top-3 right-3 h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 backdrop-blur-sm transition-colors cursor-pointer ${
+            tvSoundOn
+              ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+              : 'bg-[#181818]/92 text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
+          }`}
+        >
+          {tvSoundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">{tvSoundOn ? 'TV Sound On' : 'TV Sound'}</span>
+        </button>
+      )}
 
       {/* Top-Center Mode Banner: PAUSED / REPLAY / REC */}
       {roomState.mode === 'PAUSED' && (

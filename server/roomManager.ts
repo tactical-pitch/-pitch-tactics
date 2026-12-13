@@ -202,6 +202,10 @@ export class RoomManager {
       });
     }
 
+    const tvAudioListeners = Array.from(room.clients.values()).filter(
+      (c) => c.isHost && c.soundOn,
+    ).length;
+
     if (room.mode === 'REPLAY' && room.recordBuffer.length > 0) {
       const idx = clamp(room.replayIndex, 0, room.recordBuffer.length - 1);
       const snap = room.recordBuffer[idx];
@@ -219,6 +223,7 @@ export class RoomManager {
         ball: snap.ball,
         drawings: snap.drawings,
         members,
+        tvAudioListeners,
         lastSoundEvent: room.lastSoundEvent,
       };
     }
@@ -237,6 +242,7 @@ export class RoomManager {
       ball: room.ball,
       drawings: room.drawings,
       members,
+      tvAudioListeners,
       lastSoundEvent: room.lastSoundEvent,
     };
   }
@@ -252,6 +258,7 @@ export class RoomManager {
         client.ws.send(serialized);
       }
     }
+    room.lastSoundEvent = null;
   }
 
   handleDisconnect(clientId: string): void {
@@ -472,6 +479,48 @@ export class RoomManager {
         session.soundOn = Boolean(msg.soundOn);
         session.micOn = room.muteAll ? false : Boolean(msg.micOn);
         this.broadcastState(room);
+        return;
+      }
+
+      case 'host:sound_state': {
+        if (!session.isHost) return;
+        const nextSound = Boolean(msg.soundOn);
+        if (session.soundOn !== nextSound) {
+          session.soundOn = nextSound;
+          this.broadcastState(room);
+        }
+        return;
+      }
+
+      case 'member:voice_chunk': {
+        if (session.isHost) return;
+        if (room.mode === 'PAUSED' && session.role === 'player') return;
+        if (room.muteAll && session.role === 'player') return;
+        if (!session.micOn) return;
+        if (typeof msg.pcmBase64 !== 'string' || msg.pcmBase64.length === 0 || msg.pcmBase64.length > 28000) {
+          return;
+        }
+        const sampleRate =
+          Number.isFinite(msg.sampleRate) && msg.sampleRate >= 8000 && msg.sampleRate <= 48000
+            ? Math.round(msg.sampleRate)
+            : 16000;
+
+        const outbound = JSON.stringify({
+          type: 'member:voice_chunk',
+          fromClientId: clientId,
+          sampleRate,
+          pcmBase64: msg.pcmBase64,
+        } satisfies ServerMessage);
+
+        for (const client of room.clients.values()) {
+          if (
+            client.clientId !== clientId &&
+            client.soundOn &&
+            client.ws.readyState === client.ws.OPEN
+          ) {
+            client.ws.send(outbound);
+          }
+        }
         return;
       }
 
@@ -1090,8 +1139,6 @@ export class RoomManager {
 
       if (shouldBroadcast) {
         this.broadcastState(room);
-        // Clear transient sound event after broadcasting once
-        room.lastSoundEvent = null;
       }
     }
   }

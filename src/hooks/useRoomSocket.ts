@@ -10,6 +10,7 @@ export interface SocketAttachment {
 
 export function useRoomSocket(options?: {
   onRtcSignal?: (fromClientId: string, signal: unknown) => void;
+  onVoiceChunk?: (fromClientId: string, sampleRate: number, pcmBase64: string) => void;
 }) {
   const wsRef = useRef<WebSocket | null>(null);
   const queueRef = useRef<ClientMessage[]>([]);
@@ -18,6 +19,8 @@ export function useRoomSocket(options?: {
   const pingTimerRef = useRef<number | null>(null);
   const onRtcSignalRef = useRef(options?.onRtcSignal);
   onRtcSignalRef.current = options?.onRtcSignal;
+  const onVoiceChunkRef = useRef(options?.onVoiceChunk);
+  onVoiceChunkRef.current = options?.onVoiceChunk;
 
   const [connected, setConnected] = useState(false);
   const [attachment, setAttachment] = useState<SocketAttachment | null>(null);
@@ -77,6 +80,8 @@ export function useRoomSocket(options?: {
           setErrorMessage(msg.message);
         } else if (msg.type === 'rtc:signal') {
           onRtcSignalRef.current?.(msg.fromClientId, msg.signal);
+        } else if (msg.type === 'member:voice_chunk') {
+          onVoiceChunkRef.current?.(msg.fromClientId, msg.sampleRate, msg.pcmBase64);
         }
       } catch {
         // Ignore malformed packets

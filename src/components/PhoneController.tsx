@@ -27,6 +27,9 @@ interface PhoneControllerProps {
   send: (msg: ClientMessage) => void;
   onLeave: () => void;
   registerRtcHandler?: (handler: (fromClientId: string, signal: unknown) => void) => void;
+  registerVoiceChunkHandler?: (
+    handler: (fromClientId: string, sampleRate: number, pcmBase64: string) => void,
+  ) => void;
 }
 
 export const PhoneController: React.FC<PhoneControllerProps> = ({
@@ -38,9 +41,11 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   send,
   onLeave,
   registerRtcHandler,
+  registerVoiceChunkHandler,
 }) => {
   const [micOn, setMicOn] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [micLevel, setMicLevel] = useState(0);
   const [ballTapMode, setBallTapMode] = useState(false);
   const [showPitchWithController, setShowPitchWithController] = useState(false);
   const [coachDrawerOpen, setCoachDrawerOpen] = useState(false);
@@ -86,18 +91,35 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   }, [compactFrame]);
 
   useEffect(() => {
-    const manager = new SquadVoiceManager((targetClientId, signal) => {
-      send({ type: 'rtc:signal', targetClientId, signal });
+    const manager = new SquadVoiceManager({
+      sendSignal: (targetClientId, signal) => {
+        send({ type: 'rtc:signal', targetClientId, signal });
+      },
+      onVoiceChunk: (sampleRate, pcmBase64) => {
+        send({ type: 'member:voice_chunk', sampleRate, pcmBase64 });
+      },
+      onMicLevel: (level) => {
+        setMicLevel(level);
+      },
     });
     voiceRef.current = manager;
     registerRtcHandler?.((fromId, signal) => {
       manager.handleSignal(fromId, signal).catch(() => {});
     });
+    registerVoiceChunkHandler?.((fromId, sampleRate, pcmBase64) => {
+      manager.handleVoiceChunk(fromId, sampleRate, pcmBase64);
+    });
     return () => {
       manager.destroy();
       voiceRef.current = null;
     };
-  }, [send, registerRtcHandler]);
+  }, [send, registerRtcHandler, registerVoiceChunkHandler]);
+
+  useEffect(() => {
+    voiceRef.current?.syncPeers(roomState.members, selfClientId, {
+      extraListeners: roomState.tvAudioListeners ?? 0,
+    });
+  }, [roomState.members, roomState.tvAudioListeners, selfClientId]);
 
   useEffect(() => {
     voiceRef.current?.setSoundEnabled(soundOn);
@@ -106,16 +128,17 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   useEffect(() => {
     if (isMicLocked && micOn) {
       setMicOn(false);
-      voiceRef.current?.setMicEnabled(false, [], selfClientId).catch(() => {});
+      setMicLevel(0);
+      voiceRef.current?.setMicEnabled(false, roomState.members, selfClientId).catch(() => {});
     }
-  }, [isMicLocked, micOn, selfClientId]);
+  }, [isMicLocked, micOn, roomState.members, selfClientId]);
 
   useEffect(() => {
     const evt = roomState.lastSoundEvent;
     if (!evt || evt.id === lastSoundIdRef.current) return;
     lastSoundIdRef.current = evt.id;
     if (soundOn) {
-      playTacticalSound(evt.type);
+      playTacticalSound(evt.type).catch(() => {});
     }
   }, [roomState.lastSoundEvent, soundOn]);
 
@@ -245,16 +268,21 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     const next = !micOn;
     setMicError(null);
     if (next) {
-      const peerIds = roomState.members.map((m) => m.clientId);
-      const granted = await voiceRef.current?.setMicEnabled(true, peerIds, selfClientId);
-      if (!granted) {
-        setMicError('Mic blocked by browser');
+      const result = await voiceRef.current?.setMicEnabled(
+        true,
+        roomState.members,
+        selfClientId,
+      );
+      if (!result?.ok) {
+        setMicError(result?.error || 'Microphone permission blocked by browser');
         setMicOn(false);
+        setMicLevel(0);
         send({ type: 'member:audio_state', micOn: false, soundOn });
         return;
       }
     } else {
-      await voiceRef.current?.setMicEnabled(false, [], selfClientId);
+      await voiceRef.current?.setMicEnabled(false, roomState.members, selfClientId);
+      setMicLevel(0);
     }
     setMicOn(next);
     send({ type: 'member:audio_state', micOn: next, soundOn });
@@ -367,7 +395,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             disabled={isMicLocked}
             onClick={toggleMic}
             title={isMicLocked ? 'Muted by Coach' : micOn ? 'Mute mic' : 'Turn mic on'}
-            className={`h-9 min-w-[40px] px-2.5 rounded-lg border flex items-center justify-center gap-1 text-xs font-semibold transition-colors ${
+            className={`h-9 min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
               isMicLocked
                 ? 'bg-[#0D0D0D] text-[#F87171]/60 border-[#2E2E2E] cursor-not-allowed'
                 : micOn
@@ -376,6 +404,21 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             }`}
           >
             {micOn && !isMicLocked ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+            {micOn && !isMicLocked && (
+              <span
+                className="flex items-end gap-[2px] h-3.5"
+                aria-hidden="true"
+              >
+                <span
+                  className="w-[3px] rounded-full bg-[#0D0D0D] transition-all duration-75"
+                  style={{ height: `${Math.max(3, Math.round(micLevel * 12))}px` }}
+                />
+                <span
+                  className="w-[3px] rounded-full bg-[#0D0D0D] transition-all duration-75"
+                  style={{ height: `${Math.max(4, Math.round(micLevel * 14))}px` }}
+                />
+              </span>
+            )}
           </button>
 
           <button

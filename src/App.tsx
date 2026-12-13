@@ -49,8 +49,40 @@ export default function App() {
     [],
   );
 
+  const voiceChunkHandlerRef = useRef<
+    ((fromClientId: string, sampleRate: number, pcmBase64: string) => void) | null
+  >(null);
+  const registerVoiceChunkHandler = useCallback(
+    (handler: (fromClientId: string, sampleRate: number, pcmBase64: string) => void) => {
+      voiceChunkHandlerRef.current = handler;
+    },
+    [],
+  );
+
+  const hostRtcHandlerRef = useRef<((fromClientId: string, signal: unknown) => void) | null>(null);
+  const registerHostRtcHandler = useCallback(
+    (handler: (fromClientId: string, signal: unknown) => void) => {
+      hostRtcHandlerRef.current = handler;
+    },
+    [],
+  );
+
+  const hostVoiceChunkHandlerRef = useRef<
+    ((fromClientId: string, sampleRate: number, pcmBase64: string) => void) | null
+  >(null);
+  const registerHostVoiceChunkHandler = useCallback(
+    (handler: (fromClientId: string, sampleRate: number, pcmBase64: string) => void) => {
+      hostVoiceChunkHandlerRef.current = handler;
+    },
+    [],
+  );
+
   // 1. TV Broadcast Host WebSocket
-  const hostSocket = useRoomSocket();
+  const hostSocket = useRoomSocket({
+    onRtcSignal: (fromId, signal) => hostRtcHandlerRef.current?.(fromId, signal),
+    onVoiceChunk: (fromId, sampleRate, pcmBase64) =>
+      hostVoiceChunkHandlerRef.current?.(fromId, sampleRate, pcmBase64),
+  });
   const hostEnabled = layoutMode === 'split' || layoutMode === 'tv' || mobileHostMode;
 
   useEffect(() => {
@@ -66,6 +98,8 @@ export default function App() {
   // 2. Phone Controller WebSocket
   const controllerSocket = useRoomSocket({
     onRtcSignal: (fromId, signal) => rtcHandlerRef.current?.(fromId, signal),
+    onVoiceChunk: (fromId, sampleRate, pcmBase64) =>
+      voiceChunkHandlerRef.current?.(fromId, sampleRate, pcmBase64),
   });
 
   useEffect(() => {
@@ -139,7 +173,13 @@ export default function App() {
             </button>
           </div>
           <div className="w-full flex-1 min-h-0 flex items-center justify-center">
-            <TVBroadcastView roomState={hostSocket.roomState} />
+            <TVBroadcastView
+              roomState={hostSocket.roomState}
+              hostClientId={hostSocket.attachment?.clientId}
+              sendHost={hostSocket.send}
+              registerHostRtcHandler={registerHostRtcHandler}
+              registerHostVoiceChunkHandler={registerHostVoiceChunkHandler}
+            />
           </div>
         </main>
       );
@@ -161,6 +201,7 @@ export default function App() {
             send={controllerSocket.send}
             onLeave={() => controllerSocket.resetSession()}
             registerRtcHandler={registerRtcHandler}
+            registerVoiceChunkHandler={registerVoiceChunkHandler}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
@@ -282,6 +323,11 @@ export default function App() {
             <TVBroadcastView
               roomState={hostSocket.roomState}
               selfClientId={controllerJoined ? controllerSocket.attachment?.clientId : null}
+              hostClientId={hostSocket.attachment?.clientId}
+              suppressAudio={Boolean(controllerJoined && layoutMode === 'split')}
+              sendHost={hostSocket.send}
+              registerHostRtcHandler={registerHostRtcHandler}
+              registerHostVoiceChunkHandler={registerHostVoiceChunkHandler}
             />
           </section>
         )}
@@ -314,6 +360,7 @@ export default function App() {
                     send={controllerSocket.send}
                     onLeave={() => controllerSocket.resetSession()}
                     registerRtcHandler={registerRtcHandler}
+                    registerVoiceChunkHandler={registerVoiceChunkHandler}
                   />
                 ) : (
                   <JoinModal
