@@ -16,13 +16,14 @@ import {
 import { playTacticalSound, SquadVoiceManager, unlockAudio } from '../lib/audio';
 import type { ClientMessage, RoomStatePayload, TeamSide, UserRole } from '../shared/types';
 import { CoachDrawer } from './CoachDrawer';
+import { FullScreenButton } from './FullScreenButton';
 import { PitchCanvas } from './PitchCanvas';
 
 interface PhoneControllerProps {
   roomState: RoomStatePayload;
   selfClientId: string;
   role: UserRole;
-  joinedViaQr: boolean;
+  connected?: boolean;
   compactFrame?: boolean;
   send: (msg: ClientMessage) => void;
   onLeave: () => void;
@@ -36,7 +37,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   roomState,
   selfClientId,
   role,
-  joinedViaQr,
+  connected = true,
   compactFrame = false,
   send,
   onLeave,
@@ -50,6 +51,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const [showPitchWithController, setShowPitchWithController] = useState(false);
   const [coachDrawerOpen, setCoachDrawerOpen] = useState(false);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(true);
   const [micError, setMicError] = useState<string | null>(null);
 
   // Virtual Analog Thumbstick State
@@ -81,9 +83,15 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const isMicLocked = role === 'player' && (roomState.muteAll || isPaused);
 
   useEffect(() => {
-    if (compactFrame) return;
+    if (compactFrame) {
+      setIsLandscape(true);
+      setIsPortraitMobile(false);
+      return;
+    }
     const checkOrientation = () => {
-      setIsPortraitMobile(window.innerWidth < 680 && window.innerHeight > window.innerWidth);
+      const portrait = window.innerHeight > window.innerWidth;
+      setIsPortraitMobile(window.innerWidth < 680 && portrait);
+      setIsLandscape(!portrait);
     };
     checkOrientation();
     window.addEventListener('resize', checkOrientation);
@@ -334,21 +342,57 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
     });
   };
 
-  const canTogglePitchView = !joinedViaQr || role === 'coach';
+  // Release stick cleanly if browser tab/app loses focus mid-touch
+  useEffect(() => {
+    const resetStick = () => {
+      if (stickPointerIdRef.current !== null) {
+        stickPointerIdRef.current = null;
+        setStickOffset({ x: 0, y: 0 });
+        emitMove(0, 0, true);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') resetStick();
+    };
+    window.addEventListener('blur', resetStick);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', resetStick);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [emitMove]);
+
+  const splitPitchActive = showPitchWithController;
+  const landscapeSplit = splitPitchActive && (isLandscape || compactFrame);
+  const portraitSplit = splitPitchActive && !landscapeSplit;
+
+  const stickSizeClass = landscapeSplit
+    ? 'w-24 h-24 sm:w-32 sm:h-32'
+    : portraitSplit
+      ? 'w-28 h-28'
+      : compactFrame
+        ? 'w-32 h-32'
+        : 'w-36 h-36 sm:w-44 sm:h-44';
+
+  const actionBtnSizeClass = landscapeSplit
+    ? 'w-12 h-12 sm:w-14 sm:h-14'
+    : portraitSplit
+      ? 'w-14 h-14'
+      : 'w-16 h-16 sm:w-20 sm:h-20';
 
   return (
     <div className="relative w-full h-full bg-[#0D0D0D] text-white flex flex-col justify-between overflow-hidden select-none">
-      {/* Rotate-sideways hint when held vertically on mobile */}
-      {isPortraitMobile && (
-        <div className="bg-[#181818] border-b border-[#62A9F1]/40 px-3 py-1.5 flex items-center justify-center gap-2 text-xs text-[#E4E4E7] shrink-0">
-          <RotateCw className="w-3.5 h-3.5 text-[#62A9F1]" />
-          <span>Rotate phone sideways for landscape gamepad layout</span>
+      {/* Rotate-sideways hint only when in Pad Only portrait mode */}
+      {isPortraitMobile && !splitPitchActive && (
+        <div className="bg-[#181818] border-b border-[#62A9F1]/40 px-3 py-1 flex items-center justify-center gap-2 text-[11px] text-[#E4E4E7] shrink-0">
+          <RotateCw className="w-3 h-3 text-[#62A9F1]" />
+          <span>Rotate sideways for landscape gamepad · or tap Pitch + Pad</span>
         </div>
       )}
 
       {/* Top Compact Status Strip (#181818 matches CN logo mark cleanly) */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#181818] border-b border-[#2E2E2E] shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 bg-[#181818] border-b border-[#2E2E2E] shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <img
             src="/assets/aistudio/coach_neps_logo_51f620c7.png"
             alt="Pitch Tactics"
@@ -361,7 +405,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             ·
           </span>
           <span
-            className={`font-mono-tabular text-[11px] font-bold px-2 py-0.5 rounded ${
+            className={`font-mono-tabular text-[11px] font-bold px-1.5 py-0.5 rounded ${
               isPaused
                 ? 'bg-[#FACC15] text-[#0D0D0D] animate-paused-blink'
                 : isReplay
@@ -371,7 +415,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           >
             {roomState.mode}
           </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#D4D4D8]">
+          <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wide text-[#D4D4D8]">
             {role}
           </span>
         </div>
@@ -395,7 +439,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             disabled={isMicLocked}
             onClick={toggleMic}
             title={isMicLocked ? 'Muted by Coach' : micOn ? 'Mute mic' : 'Turn mic on'}
-            className={`h-9 min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
+            className={`h-9 min-w-[40px] px-2 rounded-lg border flex items-center justify-center gap-1 text-xs font-semibold transition-colors ${
               isMicLocked
                 ? 'bg-[#0D0D0D] text-[#F87171]/60 border-[#2E2E2E] cursor-not-allowed'
                 : micOn
@@ -405,10 +449,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           >
             {micOn && !isMicLocked ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
             {micOn && !isMicLocked && (
-              <span
-                className="flex items-end gap-[2px] h-3.5"
-                aria-hidden="true"
-              >
+              <span className="flex items-end gap-[2px] h-3.5" aria-hidden="true">
                 <span
                   className="w-[3px] rounded-full bg-[#0D0D0D] transition-all duration-75"
                   style={{ height: `${Math.max(3, Math.round(micLevel * 12))}px` }}
@@ -425,7 +466,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             type="button"
             onClick={toggleSound}
             title={soundOn ? 'Mute audio' : 'Enable audio'}
-            className={`h-9 min-w-[40px] px-2.5 rounded-lg border flex items-center justify-center text-xs font-semibold transition-colors ${
+            className={`h-9 min-w-[38px] px-2 rounded-lg border flex items-center justify-center text-xs font-semibold transition-colors ${
               soundOn
                 ? 'bg-[#222222] text-[#62A9F1] border-[#3A3A3A] hover:border-[#62A9F1]'
                 : 'bg-[#0D0D0D] text-[#71717A] border-[#2E2E2E]'
@@ -434,32 +475,37 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          {canTogglePitchView && (
-            <button
-              type="button"
-              onClick={() => setShowPitchWithController((prev) => !prev)}
-              title="Toggle mini field view"
-              className={`h-9 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-colors ${
-                showPitchWithController
-                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
-                  : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
-              }`}
-            >
-              <Monitor className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {showPitchWithController ? 'Pad Only' : 'Pitch + Pad'}
-              </span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio();
+              setShowPitchWithController((prev) => !prev);
+            }}
+            title={
+              showPitchWithController
+                ? 'Switch to Controller Only (for in-person sessions)'
+                : 'Show Live Pitch + Controller Split Screen (for remote training)'
+            }
+            className={`h-9 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              showPitchWithController
+                ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                : 'bg-[#222222] text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>{showPitchWithController ? 'Pad Only' : 'Pitch + Pad'}</span>
+          </button>
+
+          {!compactFrame && <FullScreenButton compact />}
 
           {role === 'coach' && (
             <button
               type="button"
               onClick={() => setCoachDrawerOpen(true)}
-              className="h-9 px-3 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="h-9 px-2.5 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              Coach Tools
+              <span className="hidden sm:inline">Coach Tools</span>
             </button>
           )}
 
@@ -470,10 +516,16 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             className="h-9 px-2.5 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#F87171] text-xs font-semibold text-white hover:text-[#F87171] flex items-center gap-1 whitespace-nowrap"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Leave</span>
+            <span className="hidden md:inline">Leave</span>
           </button>
         </div>
       </div>
+
+      {!connected && (
+        <div className="bg-[#FACC15]/15 border-b border-[#FACC15]/40 px-3 py-1 text-center text-[11px] font-semibold text-[#FACC15] shrink-0">
+          Connection paused — reconnecting to live pitch room…
+        </div>
+      )}
 
       {isPaused && (
         <div className="bg-[#FACC15]/15 border-b border-[#FACC15]/40 px-3 py-1 flex items-center justify-center gap-2 text-xs font-bold text-[#FACC15] shrink-0">
@@ -490,9 +542,10 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         </div>
       )}
 
-      {showPitchWithController && canTogglePitchView && (
+      {/* Portrait Split Screen Top Pitch */}
+      {portraitSplit && (
         <div className="px-3 pt-2 flex items-center justify-center shrink-0">
-          <div className="w-full max-w-md aspect-video rounded-lg overflow-hidden border border-[#3A3A3A] bg-[#0B3D20]">
+          <div className="w-full max-w-lg aspect-video rounded-lg overflow-hidden border border-[#3A3A3A] bg-[#0B3D20] shadow-lg">
             <PitchCanvas
               roomState={roomState}
               selfClientId={selfClientId}
@@ -504,10 +557,14 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         </div>
       )}
 
-      {/* Main PlayStation-Style Landscape Gamepad Deck */}
-      <div className="flex-1 min-h-0 flex items-center justify-between gap-4 px-4 sm:px-8 py-3">
+      {/* Main PlayStation-Style Landscape Gamepad Deck (3-Column Split when Pitch+Pad in Landscape) */}
+      <div
+        className={`flex-1 min-h-0 flex items-center justify-between ${
+          landscapeSplit ? 'gap-2 sm:gap-3 px-2 sm:px-4 py-1.5' : 'gap-4 px-4 sm:px-8 py-3'
+        }`}
+      >
         {/* Left Thumb Zone: Virtual Analog Thumbstick */}
-        <div className="flex flex-col items-center justify-center gap-1.5">
+        <div className="flex flex-col items-center justify-center gap-1 shrink-0">
           <div
             ref={stickZoneRef}
             onPointerDown={handleStickDown}
@@ -515,55 +572,84 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
             onPointerUp={handleStickUp}
             onPointerCancel={handleStickUp}
             aria-label="Movement thumbstick"
-            className={`relative rounded-full bg-[#181818] border-2 border-[#3A3A3A] shadow-inner flex items-center justify-center touch-gamepad cursor-pointer ${
-              compactFrame ? 'w-32 h-32' : 'w-36 h-36 sm:w-44 sm:h-44'
-            } ${isPaused || isReplay || !selfPlayer ? 'opacity-50' : ''}`}
+            className={`relative rounded-full bg-[#181818] border-2 border-[#3A3A3A] shadow-inner flex items-center justify-center touch-gamepad cursor-pointer ${stickSizeClass} ${
+              isPaused || isReplay || !selfPlayer ? 'opacity-50' : ''
+            }`}
           >
             <div className="pointer-events-none absolute inset-3 rounded-full border border-[#2E2E2E]" />
             <div className="pointer-events-none absolute w-px h-full bg-[#2E2E2E]" />
             <div className="pointer-events-none absolute h-px w-full bg-[#2E2E2E]" />
 
             <div
-              className="pointer-events-none w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#222222] border-2 border-[#62A9F1] shadow-lg flex items-center justify-center transition-transform duration-75"
+              className={`pointer-events-none rounded-full bg-[#222222] border-2 border-[#62A9F1] shadow-lg flex items-center justify-center transition-transform duration-75 ${
+                landscapeSplit ? 'w-11 h-11 sm:w-12 sm:h-12' : 'w-14 h-14 sm:w-16 sm:h-16'
+              }`}
               style={{
                 transform: `translate3d(${stickOffset.x}px, ${stickOffset.y}px, 0)`,
               }}
             >
-              <div className="w-5 h-5 rounded-full bg-[#62A9F1]/25 border border-[#85BEFA]" />
+              <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#62A9F1]/25 border border-[#85BEFA]" />
             </div>
           </div>
-          <span className="text-[11px] font-medium text-[#D4D4D8]">
+          <span className="text-[10px] sm:text-[11px] font-medium text-[#D4D4D8] whitespace-nowrap">
             {selfPlayer
-              ? `${selfPlayer.team === 'home' ? 'Blue' : 'Red'} #${selfPlayer.jersey} · Run`
-              : 'Observer Mode'}
+              ? `${selfPlayer.team === 'home' ? 'Blue' : 'Red'} #${selfPlayer.jersey}`
+              : 'Observer'}
           </span>
         </div>
 
-        {/* Center Status / Ball Indicator */}
-        <div className="hidden sm:flex flex-col items-center justify-center gap-2 text-center px-2">
+        {/* Center Zone: Live 16:9 Pitch in Landscape Split Mode OR Ball Status Indicator in Pad-Only */}
+        {landscapeSplit ? (
           <div
-            className={`w-12 h-8 rounded-full border-2 flex items-center justify-center transition-colors ${
-              hasBall
-                ? 'bg-[#FACC15] border-[#FFFFFF] text-[#0D0D0D] shadow-lg'
-                : 'bg-[#181818] border-[#2E2E2E] text-[#62A9F1]'
-            }`}
+            className="flex-1 min-w-0 h-full flex items-center justify-center"
+            style={{ containerType: 'size' }}
           >
-            <span className="font-mono-tabular text-[11px] font-bold">
-              {hasBall ? 'BALL' : 'OPEN'}
+            <div
+              className="rounded-lg overflow-hidden border border-[#3A3A3A] bg-[#0B3D20] shadow-xl"
+              style={{
+                width: 'min(100cqw, calc(100cqh * 16 / 9))',
+                height: 'min(100cqh, calc(100cqw * 9 / 16))',
+              }}
+            >
+              <PitchCanvas
+                roomState={roomState}
+                selfClientId={selfClientId}
+                compactLabels
+                interactionMode={ballTapMode ? 'tap_ball' : 'none'}
+                onTapPitch={(x, y) => send({ type: 'player:tap_pitch', x, y })}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="hidden sm:flex flex-col items-center justify-center gap-2 text-center px-2">
+            <div
+              className={`w-12 h-8 rounded-full border-2 flex items-center justify-center transition-colors ${
+                hasBall
+                  ? 'bg-[#FACC15] border-[#FFFFFF] text-[#0D0D0D] shadow-lg'
+                  : 'bg-[#181818] border-[#2E2E2E] text-[#62A9F1]'
+              }`}
+            >
+              <span className="font-mono-tabular text-[11px] font-bold">
+                {hasBall ? 'BALL' : 'OPEN'}
+              </span>
+            </div>
+            <span className="text-[11px] text-[#A1A1AA] max-w-[140px]">
+              {hasBall
+                ? 'Carrying ball — Pass L/R or Kick'
+                : selfPlayer
+                  ? 'Run within 3m of ball to pick up'
+                  : 'Select a jersey above to play'}
             </span>
           </div>
-          <span className="text-[11px] text-[#A1A1AA] max-w-[140px]">
-            {hasBall
-              ? 'Carrying ball — Pass L/R or Kick'
-              : selfPlayer
-                ? 'Run within 3m of ball to pick up'
-                : 'Select a jersey above to play'}
-          </span>
-        </div>
+        )}
 
         {/* Right Thumb Zone: PlayStation-Style Action Cluster */}
-        <div className="flex items-center justify-center">
-          <div className="grid grid-cols-3 grid-rows-3 gap-2 items-center justify-items-center">
+        <div className="flex items-center justify-center shrink-0">
+          <div
+            className={`grid grid-cols-3 grid-rows-3 items-center justify-items-center ${
+              landscapeSplit ? 'gap-1' : 'gap-2'
+            }`}
+          >
             {/* Top: KICK (kicks in direction player is running) */}
             <div className="col-start-2 row-start-1">
               <button
@@ -584,17 +670,17 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                     aimY,
                   });
                 }}
-                className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#62A9F1] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className={`relative ${actionBtnSizeClass} rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#62A9F1] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer`}
               >
                 {aimAngleDeg !== null ? (
                   <ArrowRight
-                    className="w-5 h-5 text-[#62A9F1] transition-transform duration-75"
+                    className={`${landscapeSplit ? 'w-4 h-4' : 'w-5 h-5'} text-[#62A9F1] transition-transform duration-75`}
                     style={{ transform: `rotate(${aimAngleDeg}deg)` }}
                   />
                 ) : (
                   <svg
                     viewBox="0 0 24 24"
-                    className="w-5 h-5"
+                    className={landscapeSplit ? 'w-4 h-4' : 'w-5 h-5'}
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="2"
@@ -606,7 +692,13 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                     <ellipse cx="7" cy="18" rx="3" ry="1.8" />
                   </svg>
                 )}
-                <span className="font-display text-[11px] font-bold tracking-wide">KICK</span>
+                <span
+                  className={`font-display font-bold tracking-wide ${
+                    landscapeSplit ? 'text-[9px]' : 'text-[11px]'
+                  }`}
+                >
+                  KICK
+                </span>
               </button>
             </div>
 
@@ -620,10 +712,16 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                   unlockAudio();
                   send({ type: 'player:pass', direction: 'left' });
                 }}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className={`${actionBtnSizeClass} rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer`}
               >
-                <ArrowLeft className="w-5 h-5" />
-                <span className="font-display text-[10px] font-bold">PASS L</span>
+                <ArrowLeft className={landscapeSplit ? 'w-4 h-4' : 'w-5 h-5'} />
+                <span
+                  className={`font-display font-bold ${
+                    landscapeSplit ? 'text-[8px]' : 'text-[10px]'
+                  }`}
+                >
+                  PASS L
+                </span>
               </button>
             </div>
 
@@ -637,10 +735,16 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                   unlockAudio();
                   send({ type: 'player:pass', direction: 'right' });
                 }}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer"
+                className={`${actionBtnSizeClass} rounded-full bg-[#181818] active:scale-95 active:bg-[#62A9F1] active:text-[#0D0D0D] border-2 border-[#FFFFFF] disabled:opacity-40 flex flex-col items-center justify-center gap-0.5 text-white shadow-lg touch-gamepad transition-transform cursor-pointer`}
               >
-                <ArrowRight className="w-5 h-5" />
-                <span className="font-display text-[10px] font-bold">PASS R</span>
+                <ArrowRight className={landscapeSplit ? 'w-4 h-4' : 'w-5 h-5'} />
+                <span
+                  className={`font-display font-bold ${
+                    landscapeSplit ? 'text-[8px]' : 'text-[10px]'
+                  }`}
+                >
+                  PASS R
+                </span>
               </button>
             </div>
 
@@ -652,18 +756,22 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
                   unlockAudio();
                   const next = !ballTapMode;
                   setBallTapMode(next);
-                  if (next && canTogglePitchView && !showPitchWithController) {
+                  if (next && !showPitchWithController) {
                     setShowPitchWithController(true);
                   }
                 }}
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 active:scale-95 flex flex-col items-center justify-center gap-0.5 shadow-lg touch-gamepad transition-all cursor-pointer ${
+                className={`${actionBtnSizeClass} rounded-full border-2 active:scale-95 flex flex-col items-center justify-center gap-0.5 shadow-lg touch-gamepad transition-all cursor-pointer ${
                   ballTapMode
                     ? 'bg-[#62A9F1] text-[#0D0D0D] border-white'
                     : 'bg-[#181818] text-[#D4D4D8] border-[#3A3A3A] hover:border-[#62A9F1]'
                 }`}
               >
-                <Crosshair className="w-5 h-5" />
-                <span className="font-display text-[10px] font-bold">
+                <Crosshair className={landscapeSplit ? 'w-4 h-4' : 'w-5 h-5'} />
+                <span
+                  className={`font-display font-bold ${
+                    landscapeSplit ? 'text-[8px]' : 'text-[10px]'
+                  }`}
+                >
                   {ballTapMode ? 'TAP ON' : 'BALL TAP'}
                 </span>
               </button>

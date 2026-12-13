@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Monitor, PlusCircle, Shield, User, Users } from 'lucide-react';
 import { unlockAudio } from '../lib/audio';
 import type { TeamSide, UserRole } from '../shared/types';
+import { FullScreenButton } from './FullScreenButton';
 
 interface TakenJerseyInfo {
   team: TeamSide;
@@ -32,6 +33,7 @@ interface JoinModalProps {
   }) => void;
   onClearError?: () => void;
   onHostTv?: () => void;
+  onEnterFullscreen?: () => void;
 }
 
 export const JoinModal: React.FC<JoinModalProps> = ({
@@ -41,6 +43,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
   onJoin,
   onClearError,
   onHostTv,
+  onEnterFullscreen,
 }) => {
   const [pin, setPin] = useState(initialPin.toUpperCase());
   const [createNewRoom, setCreateNewRoom] = useState(false);
@@ -120,6 +123,7 @@ export const JoinModal: React.FC<JoinModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     unlockAudio();
+    onEnterFullscreen?.();
     onClearError?.();
     const isCoachCreating = role === 'coach' && createNewRoom;
     const cleanPin = pin.trim().toUpperCase();
@@ -160,11 +164,13 @@ export const JoinModal: React.FC<JoinModalProps> = ({
               {roomSummary.memberCount}
             </span>
           )}
+          {!compact && <FullScreenButton compact showInstallOption />}
           {onHostTv && (
             <button
               type="button"
               onClick={() => {
                 unlockAudio();
+                onEnterFullscreen?.();
                 onHostTv();
               }}
               className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white hover:text-[#62A9F1] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"

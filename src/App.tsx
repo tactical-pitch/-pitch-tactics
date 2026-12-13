@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Monitor, Smartphone, SplitSquareVertical } from 'lucide-react';
+import { FullScreenButton } from './components/FullScreenButton';
 import { JoinModal } from './components/JoinModal';
 import { PhoneController } from './components/PhoneController';
 import { TVBroadcastView } from './components/TVBroadcastView';
+import { useFullscreen } from './hooks/useFullscreen';
 import { useRoomSocket } from './hooks/useRoomSocket';
 import type { TeamSide, UserRole } from './shared/types';
 
 type PreviewLayoutMode = 'split' | 'tv' | 'controller';
+
+function detectTouchMobileOrTablet(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const shortSide = Math.min(window.innerWidth, window.innerHeight);
+  return (isCoarse && shortSide <= 1024) || window.innerWidth < 860 || window.innerHeight < 520;
+}
 
 function readUrlParams(): {
   urlPin: string;
@@ -28,13 +37,12 @@ function readUrlParams(): {
 
 export default function App() {
   const [{ urlPin, urlView, joinedViaQr }] = useState(() => readUrlParams());
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 860 : false,
-  );
+  const [isMobileViewport, setIsMobileViewport] = useState(() => detectTouchMobileOrTablet());
+  const { enterFullscreen } = useFullscreen();
 
   const [layoutMode, setLayoutMode] = useState<PreviewLayoutMode>(() => {
     if (urlView) return urlView;
-    if (typeof window !== 'undefined' && window.innerWidth < 860) return 'controller';
+    if (detectTouchMobileOrTablet()) return 'controller';
     return 'split';
   });
 
@@ -104,14 +112,18 @@ export default function App() {
 
   useEffect(() => {
     const onResize = () => {
-      const mobile = window.innerWidth < 860;
+      const mobile = detectTouchMobileOrTablet();
       setIsMobileViewport(mobile);
       if (mobile && !urlView) {
         setLayoutMode('controller');
       }
     };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
   }, [urlView]);
 
   const activePin = useMemo(() => {
@@ -152,25 +164,28 @@ export default function App() {
     });
   };
 
-  // Pure Mobile / QR-Scan Full-Screen Controller Mode
+  // Pure Mobile / Tablet / QR-Scan Full-Screen Controller Mode
   if (isMobileViewport || urlView === 'controller') {
     if (mobileHostMode && !joinedViaQr && urlView !== 'controller') {
       return (
-        <main className="w-screen h-[100dvh] bg-[#0D0D0D] flex flex-col items-center justify-between p-3 gap-3 overflow-hidden">
+        <main className="fixed inset-0 w-screen h-[100dvh] bg-[#0D0D0D] safe-area-shell flex flex-col items-center justify-between p-2 sm:p-3 gap-2 overflow-hidden">
           <div className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#181818] border border-[#2E2E2E] shrink-0">
             <img
               src="/assets/aistudio/CN_Coach_Neps_Logo__1__733d1d79.png"
               alt="Pitch Tactics"
               className="h-7 w-auto object-contain"
             />
-            <button
-              type="button"
-              onClick={() => setMobileHostMode(false)}
-              className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-1.5"
-            >
-              <Smartphone className="w-3.5 h-3.5 text-[#62A9F1]" />
-              Back to Join Pad
-            </button>
+            <div className="flex items-center gap-1.5">
+              <FullScreenButton compact />
+              <button
+                type="button"
+                onClick={() => setMobileHostMode(false)}
+                className="h-9 px-3 rounded-lg bg-[#222222] border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-1.5"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#62A9F1]" />
+                Back to Join Pad
+              </button>
+            </div>
           </div>
           <div className="w-full flex-1 min-h-0 flex items-center justify-center">
             <TVBroadcastView
@@ -191,13 +206,13 @@ export default function App() {
       controllerSocket.roomState;
 
     return (
-      <main className="w-screen h-[100dvh] bg-[#0D0D0D] overflow-hidden">
+      <main className="fixed inset-0 w-screen h-[100dvh] bg-[#0D0D0D] overflow-hidden safe-area-shell">
         {isJoined && controllerSocket.roomState && controllerSocket.attachment ? (
           <PhoneController
             roomState={controllerSocket.roomState}
             selfClientId={controllerSocket.attachment.clientId}
             role={controllerSocket.attachment.role === 'coach' ? 'coach' : 'player'}
-            joinedViaQr={joinedViaQr}
+            connected={controllerSocket.connected}
             send={controllerSocket.send}
             onLeave={() => controllerSocket.resetSession()}
             registerRtcHandler={registerRtcHandler}
@@ -210,6 +225,9 @@ export default function App() {
               errorMessage={controllerSocket.errorMessage}
               onClearError={controllerSocket.clearError}
               onJoin={handleJoinController}
+              onEnterFullscreen={() => {
+                enterFullscreen().catch(() => {});
+              }}
               onHostTv={
                 !joinedViaQr && urlView !== 'controller'
                   ? () => setMobileHostMode(true)
@@ -284,7 +302,8 @@ export default function App() {
         </nav>
 
         {/* Zone 3: Primary Action (Copy Team Join Link with PIN) */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <FullScreenButton compact />
           {activePin && (
             <button
               type="button"
@@ -355,7 +374,7 @@ export default function App() {
                     roomState={controllerSocket.roomState}
                     selfClientId={controllerSocket.attachment.clientId}
                     role={controllerSocket.attachment.role === 'coach' ? 'coach' : 'player'}
-                    joinedViaQr={joinedViaQr}
+                    connected={controllerSocket.connected}
                     compactFrame
                     send={controllerSocket.send}
                     onLeave={() => controllerSocket.resetSession()}

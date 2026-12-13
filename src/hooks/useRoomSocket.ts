@@ -17,6 +17,9 @@ export function useRoomSocket(options?: {
   const lastAttachMsgRef = useRef<ClientMessage | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const pingTimerRef = useRef<number | null>(null);
+  const pongTimeoutRef = useRef<number | null>(null);
+  const disposedRef = useRef(false);
+
   const onRtcSignalRef = useRef(options?.onRtcSignal);
   onRtcSignalRef.current = options?.onRtcSignal;
   const onVoiceChunkRef = useRef(options?.onVoiceChunk);
@@ -27,6 +30,21 @@ export function useRoomSocket(options?: {
   const [roomState, setRoomState] = useState<RoomStatePayload | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const clearTimers = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (pingTimerRef.current) {
+      window.clearInterval(pingTimerRef.current);
+      pingTimerRef.current = null;
+    }
+    if (pongTimeoutRef.current) {
+      window.clearTimeout(pongTimeoutRef.current);
+      pongTimeoutRef.current = null;
+    }
+  }, []);
+
   const flushQueue = useCallback((ws: WebSocket) => {
     while (queueRef.current.length > 0 && ws.readyState === WebSocket.OPEN) {
       const msg = queueRef.current.shift()!;
@@ -35,6 +53,7 @@ export function useRoomSocket(options?: {
   }, []);
 
   const connect = useCallback(() => {
+    if (disposedRef.current) return;
     if (
       wsRef.current &&
       (wsRef.current.readyState === WebSocket.OPEN ||
@@ -47,25 +66,42 @@ export function useRoomSocket(options?: {
     const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
     wsRef.current = ws;
 
+    const sendHeartbeat = () => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: 'ping' }));
+      if (pongTimeoutRef.current) window.clearTimeout(pongTimeoutRef.current);
+      pongTimeoutRef.current = window.setTimeout(() => {
+        if (wsRef.current === ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+      }, 5000);
+    };
+
     ws.onopen = () => {
+      if (wsRef.current !== ws) {
+        ws.close();
+        return;
+      }
       setConnected(true);
       if (lastAttachMsgRef.current && queueRef.current.length === 0) {
-        // Auto re-attach after transient disconnect
         ws.send(JSON.stringify(lastAttachMsgRef.current));
       }
       flushQueue(ws);
 
       if (pingTimerRef.current) window.clearInterval(pingTimerRef.current);
-      pingTimerRef.current = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'ping' }));
-        }
-      }, 15000);
+      pingTimerRef.current = window.setInterval(sendHeartbeat, 12000);
     };
 
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data) as ServerMessage;
+        if (msg.type === 'pong') {
+          if (pongTimeoutRef.current) {
+            window.clearTimeout(pongTimeoutRef.current);
+            pongTimeoutRef.current = null;
+          }
+          return;
+        }
         if (msg.type === 'room:attached') {
           setAttachment({
             pin: msg.pin,
@@ -77,6 +113,15 @@ export function useRoomSocket(options?: {
         } else if (msg.type === 'room:state') {
           setRoomState(msg.state);
         } else if (msg.type === 'room:error') {
+          if (
+            msg.code === 'ROOM_NOT_FOUND' ||
+            msg.code === 'INVALID_PASSCODE' ||
+            msg.code === 'FORBIDDEN'
+          ) {
+            lastAttachMsgRef.current = null;
+            setAttachment(null);
+            setRoomState(null);
+          }
           setErrorMessage(msg.message);
         } else if (msg.type === 'rtc:signal') {
           onRtcSignalRef.current?.(msg.fromClientId, msg.signal);
@@ -89,26 +134,57 @@ export function useRoomSocket(options?: {
     };
 
     ws.onclose = () => {
-      setConnected(false);
-      if (pingTimerRef.current) {
-        window.clearInterval(pingTimerRef.current);
-        pingTimerRef.current = null;
+      if (wsRef.current === ws) {
+        setConnected(false);
+        clearTimers();
+        if (!disposedRef.current) {
+          reconnectTimerRef.current = window.setTimeout(() => {
+            connect();
+          }, 1200);
+        }
       }
-      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
-      reconnectTimerRef.current = window.setTimeout(() => {
-        connect();
-      }, 1500);
     };
-  }, [flushQueue]);
+
+    ws.onerror = () => {
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.close();
+      }
+    };
+  }, [clearTimers, flushQueue]);
 
   useEffect(() => {
+    disposedRef.current = false;
     connect();
+
+    const handleWake = () => {
+      if (document.visibilityState === 'hidden') return;
+      const ws = wsRef.current;
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        connect();
+      } else if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping' }));
+        if (pongTimeoutRef.current) window.clearTimeout(pongTimeoutRef.current);
+        pongTimeoutRef.current = window.setTimeout(() => {
+          if (wsRef.current === ws && ws.readyState === WebSocket.OPEN) {
+            ws.close();
+          }
+        }, 3500);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('online', handleWake);
+    window.addEventListener('focus', handleWake);
+
     return () => {
-      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
-      if (pingTimerRef.current) window.clearInterval(pingTimerRef.current);
+      disposedRef.current = true;
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('online', handleWake);
+      window.removeEventListener('focus', handleWake);
+      clearTimers();
       wsRef.current?.close();
     };
-  }, [connect]);
+  }, [clearTimers, connect]);
 
   const send = useCallback((msg: ClientMessage) => {
     if (msg.type === 'host:create_or_attach' || msg.type === 'member:join') {
@@ -118,7 +194,10 @@ export function useRoomSocket(options?: {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(msg));
     } else {
-      queueRef.current.push(msg);
+      // Drop high-frequency movement/voice frames while disconnected so stale queues don't burst
+      if (msg.type !== 'player:move' && msg.type !== 'member:voice_chunk') {
+        queueRef.current.push(msg);
+      }
     }
   }, []);
 
@@ -126,6 +205,7 @@ export function useRoomSocket(options?: {
 
   const resetSession = useCallback(() => {
     lastAttachMsgRef.current = null;
+    queueRef.current = [];
     setAttachment(null);
     setRoomState(null);
     setErrorMessage(null);
