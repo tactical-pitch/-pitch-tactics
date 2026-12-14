@@ -197,7 +197,7 @@ export class RoomManager {
         role: c.role === 'coach' ? 'coach' : 'player',
         team: c.team,
         jersey: c.jersey,
-        micOn: room.muteAll ? false : c.micOn,
+        micOn: room.muteAll && c.role === 'player' ? false : c.micOn,
         soundOn: c.soundOn,
       });
     }
@@ -477,7 +477,7 @@ export class RoomManager {
       case 'member:audio_state': {
         if (session.isHost) return;
         session.soundOn = Boolean(msg.soundOn);
-        session.micOn = room.muteAll ? false : Boolean(msg.micOn);
+        session.micOn = room.muteAll && session.role === 'player' ? false : Boolean(msg.micOn);
         this.broadcastState(room);
         return;
       }
@@ -793,7 +793,10 @@ export class RoomManager {
           room.muteAll = room.prePauseMuteAll;
           for (const c of room.clients.values()) {
             if (!c.isHost && room.prePauseMicState.has(c.clientId)) {
-              c.micOn = room.muteAll ? false : room.prePauseMicState.get(c.clientId)!;
+              c.micOn =
+                room.muteAll && c.role === 'player'
+                  ? false
+                  : room.prePauseMicState.get(c.clientId)!;
             }
           }
           room.mode = 'LIVE';

@@ -53,6 +53,7 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [isLandscape, setIsLandscape] = useState(true);
   const [micError, setMicError] = useState<string | null>(null);
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
 
   // Virtual Analog Thumbstick State
   const stickZoneRef = useRef<HTMLDivElement | null>(null);
@@ -81,6 +82,10 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const isPaused = roomState.mode === 'PAUSED';
   const isReplay = roomState.mode === 'REPLAY';
   const isMicLocked = role === 'player' && (roomState.muteAll || isPaused);
+  const activeRemoteSpeakers = useMemo(
+    () => roomState.members.filter((m) => m.clientId !== selfClientId && m.micOn),
+    [roomState.members, selfClientId],
+  );
 
   useEffect(() => {
     if (compactFrame) {
@@ -108,6 +113,9 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
       },
       onMicLevel: (level) => {
         setMicLevel(level);
+      },
+      onPlaybackBlocked: (blocked) => {
+        setPlaybackBlocked(blocked);
       },
     });
     voiceRef.current = manager;
@@ -299,6 +307,9 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const toggleSound = () => {
     unlockAudio();
     const next = !soundOn;
+    if (next) {
+      setPlaybackBlocked(false);
+    }
     setSoundOn(next);
     send({ type: 'member:audio_state', micOn, soundOn: next });
   };
@@ -418,6 +429,20 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wide text-[#D4D4D8]">
             {role}
           </span>
+          {activeRemoteSpeakers.length > 0 && (
+            <span
+              title={`Speaking: ${activeRemoteSpeakers.map((m) => m.name).join(', ')}`}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#62A9F1]/15 border border-[#62A9F1]/40 text-[10px] font-semibold text-[#62A9F1] whitespace-nowrap"
+            >
+              <Mic className="w-3 h-3" />
+              <span className="hidden md:inline max-w-[110px] truncate">
+                {activeRemoteSpeakers.length === 1
+                  ? activeRemoteSpeakers[0].name
+                  : `${activeRemoteSpeakers.length} live`}
+              </span>
+              <span className="md:hidden font-mono-tabular">{activeRemoteSpeakers.length}</span>
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -540,6 +565,20 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
         <div className="bg-[#EF4444]/15 border-b border-[#F87171]/40 px-3 py-1 text-center text-[11px] text-[#F87171] shrink-0">
           {micError}
         </div>
+      )}
+
+      {playbackBlocked && soundOn && (
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            setPlaybackBlocked(false);
+          }}
+          className="w-full bg-[#62A9F1] hover:bg-[#85BEFA] border-b border-[#FFFFFF]/30 px-3 py-1.5 flex items-center justify-center gap-2 text-xs font-bold text-[#0D0D0D] shrink-0 cursor-pointer"
+        >
+          <Volume2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Browser muted incoming voice — Tap here to hear teammates</span>
+        </button>
       )}
 
       {/* Portrait Split Screen Top Pitch */}

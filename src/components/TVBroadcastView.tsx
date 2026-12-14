@@ -50,6 +50,7 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrExpanded, setQrExpanded] = useState(false);
   const [tvSoundOn, setTvSoundOn] = useState(false);
+  const [tvAudioBlocked, setTvAudioBlocked] = useState(false);
 
   const hostVoiceRef = useRef<SquadVoiceManager | null>(null);
   const lastSoundIdRef = useRef<number>(0);
@@ -85,6 +86,9 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({
     const manager = new SquadVoiceManager({
       sendSignal: (targetClientId, signal) => {
         sendHost({ type: 'rtc:signal', targetClientId, signal });
+      },
+      onPlaybackBlocked: (blocked) => {
+        setTvAudioBlocked(blocked);
       },
     });
     hostVoiceRef.current = manager;
@@ -195,17 +199,26 @@ export const TVBroadcastView: React.FC<TVBroadcastViewProps> = ({
           type="button"
           onClick={() => {
             unlockAudio();
+            setTvAudioBlocked(false);
             setTvSoundOn((prev) => !prev);
           }}
           title={tvSoundOn ? 'Mute TV Sound' : 'Enable TV Sound'}
           className={`absolute top-3 right-3 h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 backdrop-blur-sm transition-colors cursor-pointer ${
-            tvSoundOn
-              ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
-              : 'bg-[#181818]/92 text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
+            tvSoundOn && tvAudioBlocked
+              ? 'bg-[#FACC15] text-[#0D0D0D] border-white animate-pulse'
+              : tvSoundOn
+                ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                : 'bg-[#181818]/92 text-[#E4E4E7] border-[#3A3A3A] hover:border-[#62A9F1]'
           }`}
         >
           {tvSoundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">{tvSoundOn ? 'TV Sound On' : 'TV Sound'}</span>
+          <span className="hidden sm:inline">
+            {tvSoundOn && tvAudioBlocked
+              ? 'Tap to Unlock Audio'
+              : tvSoundOn
+                ? 'TV Sound On'
+                : 'TV Sound'}
+          </span>
         </button>
       )}
 

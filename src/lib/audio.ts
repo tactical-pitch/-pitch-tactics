@@ -112,13 +112,21 @@ interface PeerEntry {
   isSettingRemoteAnswerPending: boolean;
   pendingIce: RTCIceCandidateInit[];
   audioEl: HTMLAudioElement | null;
-  hasRemoteAudio: boolean;
+  remoteStream: MediaStream | null;
+  autoplayBlocked: boolean;
+  fallbackSource: MediaStreamAudioSourceNode | null;
+  fallbackGain: GainNode | null;
+  prevInboundBytes: number;
+  prevOutboundBytes: number;
+  remoteAudioVerified: boolean;
+  outboundVerified: boolean;
 }
 
 export interface SquadVoiceOptions {
   sendSignal: (targetClientId: string, signal: unknown) => void;
   onVoiceChunk?: (sampleRate: number, pcmBase64: string) => void;
   onMicLevel?: (level: number) => void;
+  onPlaybackBlocked?: (blocked: boolean) => void;
 }
 
 export interface MicEnableResult {
@@ -206,11 +214,13 @@ export class SquadVoiceManager {
   private sendSignal: (targetClientId: string, signal: unknown) => void;
   private onVoiceChunk?: (sampleRate: number, pcmBase64: string) => void;
   private onMicLevel?: (level: number) => void;
+  private onPlaybackBlocked?: (blocked: boolean) => void;
   private soundEnabled = true;
   private micEnabled = false;
   private selfId = '';
   private roomMembers: ConnectedMember[] = [];
   private extraListeners = 0;
+  private statsTimer: number | null = null;
 
   // Mic capture & level metering nodes
   private micSourceNode: MediaStreamAudioSourceNode | null = null;
@@ -231,13 +241,105 @@ export class SquadVoiceManager {
     this.sendSignal = options.sendSignal;
     this.onVoiceChunk = options.onVoiceChunk;
     this.onMicLevel = options.onMicLevel;
+    this.onPlaybackBlocked = options.onPlaybackBlocked;
     activePlaybackUnlockers.add(this.unlockHandler);
+
+    if (typeof window !== 'undefined') {
+      this.statsTimer = window.setInterval(() => {
+        this.verifyRtcStreams().catch(() => {});
+      }, 1500);
+    }
+  }
+
+  private async verifyRtcStreams(): Promise<void> {
+    const memberMap = new Map(this.roomMembers.map((m) => [m.clientId, m]));
+
+    for (const [peerId, entry] of this.peers.entries()) {
+      if (entry.pc.connectionState !== 'connected') {
+        entry.remoteAudioVerified = false;
+        entry.outboundVerified = false;
+        continue;
+      }
+
+      try {
+        const stats = await entry.pc.getStats();
+        let inboundBytes = 0;
+        let outboundBytes = 0;
+        stats.forEach((report) => {
+          if (report.type === 'inbound-rtp' && report.kind === 'audio') {
+            inboundBytes += Number(report.bytesReceived || 0);
+          } else if (report.type === 'outbound-rtp' && report.kind === 'audio') {
+            outboundBytes += Number(report.bytesSent || 0);
+          }
+        });
+
+        const peerMember = memberMap.get(peerId);
+        const ctx = getAudioContext();
+        const fallbackAudible = Boolean(entry.fallbackSource) && ctx?.state === 'running';
+        const canPlayElement = !entry.autoplayBlocked || fallbackAudible;
+        if (peerMember?.micOn && inboundBytes > entry.prevInboundBytes) {
+          if (canPlayElement) {
+            entry.remoteAudioVerified = true;
+          } else {
+            entry.remoteAudioVerified = false;
+            if (this.soundEnabled) {
+              this.onPlaybackBlocked?.(true);
+            }
+          }
+        } else if (!peerMember?.micOn) {
+          entry.remoteAudioVerified = false;
+        }
+        entry.prevInboundBytes = inboundBytes;
+
+        const audioTransceiver = entry.pc
+          .getTransceivers()
+          .find((t) => t.receiver.track?.kind === 'audio' || t.sender.track?.kind === 'audio');
+        const sendingDir =
+          audioTransceiver?.currentDirection === 'sendrecv' ||
+          audioTransceiver?.currentDirection === 'sendonly';
+        if (this.micEnabled && sendingDir && outboundBytes > entry.prevOutboundBytes) {
+          entry.outboundVerified = true;
+        } else {
+          entry.outboundVerified = false;
+        }
+        entry.prevOutboundBytes = outboundBytes;
+      } catch {
+        entry.remoteAudioVerified = false;
+        entry.outboundVerified = false;
+      }
+    }
   }
 
   unlockPlayback(): void {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'running') {
+      this.onPlaybackBlocked?.(false);
+    }
+
     for (const entry of this.peers.values()) {
-      if (entry.audioEl && entry.audioEl.paused && entry.audioEl.srcObject) {
-        entry.audioEl.play().catch(() => {});
+      if (entry.fallbackGain) {
+        entry.fallbackGain.gain.value = this.soundEnabled ? 1 : 0;
+      }
+      if (entry.audioEl && entry.audioEl.srcObject) {
+        if (entry.autoplayBlocked) {
+          entry.audioEl.muted = !this.soundEnabled;
+          entry.audioEl
+            .play()
+            .then(() => {
+              entry.autoplayBlocked = false;
+              this.detachFallbackSource(entry);
+              this.onPlaybackBlocked?.(false);
+            })
+            .catch(() => {
+              // Keep muted element pumping WebRTC decoder while fallbackSource plays audio
+              if (entry.audioEl) {
+                entry.audioEl.muted = true;
+                entry.audioEl.play().catch(() => {});
+              }
+            });
+        } else if (entry.audioEl.paused) {
+          entry.audioEl.play().catch(() => {});
+        }
       }
     }
   }
@@ -245,10 +347,15 @@ export class SquadVoiceManager {
   setSoundEnabled(enabled: boolean): void {
     this.soundEnabled = enabled;
     for (const entry of this.peers.values()) {
+      if (entry.fallbackGain) {
+        entry.fallbackGain.gain.value = enabled ? 1 : 0;
+      }
       if (entry.audioEl) {
-        entry.audioEl.muted = !enabled;
-        if (enabled && entry.audioEl.paused && entry.audioEl.srcObject) {
-          entry.audioEl.play().catch(() => {});
+        if (!entry.autoplayBlocked) {
+          entry.audioEl.muted = !enabled;
+          if (enabled && entry.audioEl.paused && entry.audioEl.srcObject) {
+            entry.audioEl.play().catch(() => {});
+          }
         }
       }
     }
@@ -277,8 +384,6 @@ export class SquadVoiceManager {
 
     if (!this.selfId) return;
 
-    // Deterministically initiate mesh connections from higher clientId -> lower clientId
-    // (or all members when host TV screen is listening) so voice works immediately.
     const anyAudioInterest =
       this.micEnabled ||
       Boolean(options?.forceInitiateAll) ||
@@ -340,12 +445,12 @@ export class SquadVoiceManager {
 
       this.startCapturePipeline(stream);
 
-      // Ensure connections exist to every peer and attach/replace tracks
+      // Ensure connections exist to every peer and attach/renegotiate tracks
       for (const member of members) {
         if (member.clientId === selfId) continue;
         const existing = this.peers.get(member.clientId);
         if (existing) {
-          await this.attachLocalTracks(existing);
+          await this.attachLocalTracks(existing, member.clientId);
         } else if (selfId > member.clientId) {
           this.createPeerEntry(member.clientId, true);
         }
@@ -368,6 +473,7 @@ export class SquadVoiceManager {
       this.localStream = null;
     }
     for (const entry of this.peers.values()) {
+      entry.outboundVerified = false;
       for (const sender of entry.pc.getSenders()) {
         if (sender.track && sender.track.kind === 'audio') {
           sender.replaceTrack(null).catch(() => {});
@@ -475,29 +581,43 @@ export class SquadVoiceManager {
     for (const member of this.roomMembers) {
       if (member.clientId === this.selfId || !member.soundOn) continue;
       const peer = this.peers.get(member.clientId);
-      if (!peer || peer.pc.connectionState !== 'connected') {
+      if (!peer || peer.pc.connectionState !== 'connected' || !peer.outboundVerified) {
         return true;
       }
     }
     return false;
   }
 
-  private isPeerRtcConnected(peerId: string): boolean {
+  private isPeerRtcReceivingAudio(peerId: string): boolean {
     const entry = this.peers.get(peerId);
-    return Boolean(entry && entry.pc.connectionState === 'connected' && entry.hasRemoteAudio);
+    return Boolean(entry && entry.pc.connectionState === 'connected' && entry.remoteAudioVerified);
   }
 
   handleVoiceChunk(fromClientId: string, sampleRate: number, pcmBase64: string): void {
     if (!this.soundEnabled) return;
-    if (this.isPeerRtcConnected(fromClientId)) return;
+    if (this.isPeerRtcReceivingAudio(fromClientId)) return;
 
     const ctx = getAudioContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running') {
+            this.onPlaybackBlocked?.(false);
+          }
+        })
+        .catch(() => {
+          this.onPlaybackBlocked?.(true);
+        });
+      this.onPlaybackBlocked?.(true);
       return;
     }
-    if (ctx.state !== 'running') return;
+    if (ctx.state !== 'running') {
+      this.onPlaybackBlocked?.(true);
+      return;
+    }
+    this.onPlaybackBlocked?.(false);
 
     try {
       const int16 = base64ToInt16(pcmBase64);
@@ -518,8 +638,7 @@ export class SquadVoiceManager {
 
       const now = ctx.currentTime;
       const prevEnd = this.peerNextPlayTime.get(fromClientId) ?? 0;
-      const startAt =
-        prevEnd < now || prevEnd - now > 0.35 ? now + 0.03 : prevEnd;
+      const startAt = prevEnd < now || prevEnd - now > 0.35 ? now + 0.03 : prevEnd;
       src.start(startAt);
       this.peerNextPlayTime.set(fromClientId, startAt + audioBuffer.duration);
     } catch {
@@ -527,7 +646,22 @@ export class SquadVoiceManager {
     }
   }
 
-  private async attachLocalTracks(entry: PeerEntry): Promise<void> {
+  private async negotiatePeer(peerId: string, entry: PeerEntry): Promise<void> {
+    if (entry.makingOffer || entry.pc.signalingState !== 'stable') return;
+    try {
+      entry.makingOffer = true;
+      await entry.pc.setLocalDescription();
+      if (entry.pc.localDescription) {
+        this.sendSignal(peerId, { type: 'sdp', description: entry.pc.localDescription });
+      }
+    } catch {
+      // Ignore transient negotiation race
+    } finally {
+      entry.makingOffer = false;
+    }
+  }
+
+  private async attachLocalTracks(entry: PeerEntry, peerId?: string): Promise<void> {
     if (!this.localStream) return;
     const track = this.localStream.getAudioTracks()[0];
     if (!track) return;
@@ -539,15 +673,56 @@ export class SquadVoiceManager {
 
     if (audioTransceiver) {
       await audioTransceiver.sender.replaceTrack(track);
-      if (audioTransceiver.direction === 'recvonly') {
+      const needsRenegotiation =
+        audioTransceiver.currentDirection !== 'sendrecv' &&
+        audioTransceiver.currentDirection !== 'sendonly';
+      if (audioTransceiver.direction === 'recvonly' || audioTransceiver.direction === 'inactive') {
         audioTransceiver.direction = 'sendrecv';
-      } else if (audioTransceiver.direction === 'inactive') {
-        audioTransceiver.direction = 'sendonly';
+      }
+      if (needsRenegotiation && peerId && entry.pc.signalingState === 'stable') {
+        await this.negotiatePeer(peerId, entry);
       }
       return;
     }
 
     entry.pc.addTrack(track, this.localStream);
+  }
+
+  private attachFallbackSource(entry: PeerEntry, stream: MediaStream): void {
+    this.detachFallbackSource(entry);
+    const ctx = getAudioContext();
+    if (!ctx) {
+      this.onPlaybackBlocked?.(true);
+      return;
+    }
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      const src = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = this.soundEnabled ? 1 : 0;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      entry.fallbackSource = src;
+      entry.fallbackGain = gain;
+      if (ctx.state !== 'running') {
+        this.onPlaybackBlocked?.(true);
+      }
+    } catch {
+      this.onPlaybackBlocked?.(true);
+    }
+  }
+
+  private detachFallbackSource(entry: PeerEntry): void {
+    try {
+      entry.fallbackSource?.disconnect();
+      entry.fallbackGain?.disconnect();
+    } catch {
+      // Ignore
+    }
+    entry.fallbackSource = null;
+    entry.fallbackGain = null;
   }
 
   private createPeerEntry(peerId: string, createSendRecvTransceiver: boolean): PeerEntry {
@@ -569,7 +744,14 @@ export class SquadVoiceManager {
       isSettingRemoteAnswerPending: false,
       pendingIce: [],
       audioEl: null,
-      hasRemoteAudio: false,
+      remoteStream: null,
+      autoplayBlocked: false,
+      fallbackSource: null,
+      fallbackGain: null,
+      prevInboundBytes: 0,
+      prevOutboundBytes: 0,
+      remoteAudioVerified: false,
+      outboundVerified: false,
     };
 
     this.peers.set(peerId, entry);
@@ -583,17 +765,7 @@ export class SquadVoiceManager {
     }
 
     pc.onnegotiationneeded = async () => {
-      try {
-        entry.makingOffer = true;
-        await pc.setLocalDescription();
-        if (pc.localDescription) {
-          this.sendSignal(peerId, { type: 'sdp', description: pc.localDescription });
-        }
-      } catch {
-        // Ignore negotiation race; Perfect Negotiation handles retry
-      } finally {
-        entry.makingOffer = false;
-      }
+      await this.negotiatePeer(peerId, entry);
     };
 
     pc.onicecandidate = (event) => {
@@ -604,7 +776,7 @@ export class SquadVoiceManager {
 
     pc.ontrack = (event) => {
       const remoteStream = event.streams[0] ?? new MediaStream([event.track]);
-      entry.hasRemoteAudio = true;
+      entry.remoteStream = remoteStream;
 
       let audio = entry.audioEl;
       if (!audio) {
@@ -617,7 +789,19 @@ export class SquadVoiceManager {
       }
       audio.srcObject = remoteStream;
       audio.muted = !this.soundEnabled;
-      audio.play().catch(() => {});
+      entry.autoplayBlocked = false;
+      this.detachFallbackSource(entry);
+
+      audio.play().catch(() => {
+        entry.autoplayBlocked = true;
+        // Keep muted element active so Chromium decodes incoming WebRTC audio,
+        // while routing audible playback through the already-unlocked Web Audio context.
+        if (entry.audioEl) {
+          entry.audioEl.muted = true;
+          entry.audioEl.play().catch(() => {});
+        }
+        this.attachFallbackSource(entry, remoteStream);
+      });
     };
 
     pc.onconnectionstatechange = () => {
@@ -656,7 +840,6 @@ export class SquadVoiceManager {
         await pc.setRemoteDescription(new RTCSessionDescription(description));
         entry.isSettingRemoteAnswerPending = false;
 
-        // Flush any ICE candidates that arrived before remoteDescription was ready
         while (entry.pendingIce.length > 0) {
           const cand = entry.pendingIce.shift()!;
           try {
@@ -694,6 +877,7 @@ export class SquadVoiceManager {
   private closePeer(peerId: string): void {
     const entry = this.peers.get(peerId);
     if (entry) {
+      this.detachFallbackSource(entry);
       entry.pc.onnegotiationneeded = null;
       entry.pc.onicecandidate = null;
       entry.pc.ontrack = null;
@@ -710,6 +894,10 @@ export class SquadVoiceManager {
   }
 
   destroy(): void {
+    if (this.statsTimer !== null) {
+      window.clearInterval(this.statsTimer);
+      this.statsTimer = null;
+    }
     activePlaybackUnlockers.delete(this.unlockHandler);
     this.disableMicCapture();
     for (const peerId of Array.from(this.peers.keys())) {
