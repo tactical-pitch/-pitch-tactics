@@ -387,7 +387,7 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
       }
 
       // 6. Player Jersey Tokens
-      const tokenRadius = Math.max(9, Math.min(20, w * 0.0135));
+      const tokenRadius = Math.max(7.5 * dpr, Math.min(18 * dpr, w * 0.0135));
       const selfId = selfIdRef.current;
 
       // Identify self team for connected teammate highlight ring
@@ -469,17 +469,27 @@ export const PitchCanvas: React.FC<PitchCanvasProps> = ({
         ctx.textBaseline = 'middle';
         ctx.fillText(String(p.jersey), cx, cy + 0.5);
 
-        // Connected player name tag below token
-        if (isConnected && p.controllerName && !compactRef.current) {
-          const label = isSelf ? `${p.controllerName} (You)` : p.controllerName;
-          ctx.font = `600 ${Math.max(9, Math.round(tokenRadius * 0.68))}px "DM Sans", sans-serif`;
+        // Connected player name tag below token (visible on TV and Pitch+Pad split screen)
+        if (isConnected && p.controllerName) {
+          const cleanName = p.controllerName.trim();
+          const shortName =
+            compactRef.current && cleanName.length > 12
+              ? `${cleanName.slice(0, 11)}…`
+              : cleanName;
+          const label = isSelf ? `${shortName} (You)` : shortName;
+          const namePx = Math.max(
+            Math.round((compactRef.current ? 8.5 : 9.5) * dpr),
+            Math.round(tokenRadius * (compactRef.current ? 0.72 : 0.68)),
+          );
+          ctx.font = `600 ${namePx}px "DM Sans", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = Math.max(2.5, namePx * 0.28);
           ctx.strokeStyle = 'rgba(6, 18, 41, 0.92)';
-          ctx.strokeText(label, cx, cy + tokenRadius + 3);
+          const labelY = cy + tokenRadius + Math.max(2, Math.round(2 * dpr));
+          ctx.strokeText(label, cx, labelY);
           ctx.fillStyle = isSelf ? '#FFFFFF' : COLORS.GOLD;
-          ctx.fillText(label, cx, cy + tokenRadius + 3);
+          ctx.fillText(label, cx, labelY);
         }
       }
 
