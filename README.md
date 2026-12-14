@@ -18,3 +18,7 @@ View your app in AI Studio: https://ai.studio/apps/cd91914d-11b9-415b-9953-da59e
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+4. Verify locked features (also runs automatically on `npm run build`):
+   `npm run verify`
+
+See [LOCKED_FEATURES.md](./LOCKED_FEATURES.md) for the locked UI, gameplay, voice, and fullscreen contracts that must remain intact unless explicitly updated.
