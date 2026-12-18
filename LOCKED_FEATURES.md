@@ -33,3 +33,7 @@ Run `npm run verify` (automatically enforced during `npm run build`) after any c
 
 ## 5. Fullscreen PWA Lock (`vite.config.ts`)
 - PWA manifest retains `display: 'fullscreen'` and CN brand icons so installed phone/tablet home-screen launches run fullscreen without browser bars.
+
+## 6. Coach Screen Casting Lock (`src/hooks/useScreenCast.ts`, `src/components/CastScreenModal.tsx`, `src/App.tsx`)
+- Coaches on both **phone** and **laptop** can open the **Cast / Cast TV** menu from Coach mode (`PhoneController`, `CoachDrawer`, and Desktop header) to cast wirelessly (`PresentationRequest`), open/copy/QR-pair the dedicated pure TV display link (`?pin=XXXXXX&view=tv`), or toggle local TV Preview without dropping Coach controls.
+- `?view=tv` always renders the clean edge-to-edge TV Broadcast screen without mobile controller hijack.

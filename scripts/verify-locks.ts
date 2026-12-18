@@ -222,6 +222,23 @@ function runLockChecks(): void {
   const viteSrc = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8');
   assert.ok(viteSrc.includes("display: 'fullscreen'"), 'PWA fullscreen display mode locked');
 
+  const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  const tvBranchIdx = appSrc.indexOf("if (urlView === 'tv')");
+  const mobileBranchIdx = appSrc.indexOf('if (isMobileViewport');
+  assert.ok(
+    tvBranchIdx !== -1 && mobileBranchIdx !== -1 && tvBranchIdx < mobileBranchIdx,
+    'Dedicated ?view=tv cast receiver must render before mobile viewport redirect',
+  );
+
+  const phoneCtrlSrc = fs.readFileSync(
+    path.join(root, 'src/components/PhoneController.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    phoneCtrlSrc.includes('CastScreenModal'),
+    'Coach mode must expose screen casting from phone and laptop controllers',
+  );
+
   console.log('LOCK VERIFICATION PASSED: All Pitch Tactics core features & design locks intact.');
 }
 

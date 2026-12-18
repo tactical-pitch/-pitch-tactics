@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowUpRight,
+  Cast,
   CircleDot,
   Eraser,
   Hand,
@@ -29,6 +30,8 @@ interface CoachDrawerProps {
   roomState: RoomStatePayload;
   selfClientId: string | null;
   send: (msg: ClientMessage) => void;
+  onOpenCast?: () => void;
+  castingActive?: boolean;
   onClose: () => void;
 }
 
@@ -77,6 +80,8 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
   roomState,
   selfClientId,
   send,
+  onOpenCast,
+  castingActive = false,
   onClose,
 }) => {
   const [tool, setTool] = useState<'drag' | 'arrow' | 'pen'>('drag');
@@ -206,6 +211,22 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
             <MicOff className="w-3.5 h-3.5" />
             {roomState.muteAll ? 'Muted All' : 'Mute All'}
           </button>
+
+          {onOpenCast && (
+            <button
+              type="button"
+              onClick={onOpenCast}
+              title="Cast pitch to TV or second screen"
+              className={`h-9 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors whitespace-nowrap cursor-pointer ${
+                castingActive
+                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                  : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
+              }`}
+            >
+              <Cast className="w-3.5 h-3.5" />
+              <span>{castingActive ? 'Casting' : 'Cast TV'}</span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Monitor, Smartphone, SplitSquareVertical } from 'lucide-react';
+import { Cast, Check, Copy, Monitor, Smartphone, SplitSquareVertical } from 'lucide-react';
+import { CastScreenModal } from './components/CastScreenModal';
 import { FullScreenButton } from './components/FullScreenButton';
 import { JoinModal } from './components/JoinModal';
 import { PhoneController } from './components/PhoneController';
 import { TVBroadcastView } from './components/TVBroadcastView';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useRoomSocket } from './hooks/useRoomSocket';
+import { useScreenCast } from './hooks/useScreenCast';
 import type { TeamSide, UserRole } from './shared/types';
 
 type PreviewLayoutMode = 'split' | 'tv' | 'controller';
@@ -48,6 +50,7 @@ export default function App() {
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [mobileHostMode, setMobileHostMode] = useState(false);
+  const [desktopCastModalOpen, setDesktopCastModalOpen] = useState(false);
 
   const rtcHandlerRef = useRef<((fromClientId: string, signal: unknown) => void) | null>(null);
   const registerRtcHandler = useCallback(
@@ -111,6 +114,25 @@ export default function App() {
   });
 
   useEffect(() => {
+    const targetPin = controllerSocket.roomState?.pin;
+    if (
+      layoutMode === 'split' &&
+      targetPin &&
+      hostSocket.connected &&
+      hostSocket.attachment?.pin &&
+      hostSocket.attachment.pin !== targetPin
+    ) {
+      hostSocket.send({ type: 'host:create_or_attach', pin: targetPin });
+    }
+  }, [
+    layoutMode,
+    controllerSocket.roomState?.pin,
+    hostSocket.connected,
+    hostSocket.attachment?.pin,
+    hostSocket.send,
+  ]);
+
+  useEffect(() => {
     const onResize = () => {
       const mobile = detectTouchMobileOrTablet();
       setIsMobileViewport(mobile);
@@ -127,9 +149,17 @@ export default function App() {
   }, [urlView]);
 
   const activePin = useMemo(() => {
+    if (controllerSocket.roomState?.pin) return controllerSocket.roomState.pin;
     if (urlPin.length === 6) return urlPin;
     return hostSocket.attachment?.pin ?? hostSocket.roomState?.pin ?? '';
-  }, [urlPin, hostSocket.attachment?.pin, hostSocket.roomState?.pin]);
+  }, [
+    controllerSocket.roomState?.pin,
+    urlPin,
+    hostSocket.attachment?.pin,
+    hostSocket.roomState?.pin,
+  ]);
+
+  const desktopCast = useScreenCast(activePin);
 
   const handleJoinController = useCallback(
     (params: {
@@ -163,6 +193,26 @@ export default function App() {
       window.setTimeout(() => setCopiedLink(false), 2000);
     });
   };
+
+  // Dedicated TV Cast / Second-Screen Broadcast Receiver (?pin=XXXXXX&view=tv)
+  if (urlView === 'tv') {
+    return (
+      <main className="fixed inset-0 w-screen h-[100dvh] bg-[#0D0D0D] safe-area-shell flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+        <div className="w-full max-w-[1440px] max-h-full flex items-center justify-center">
+          <TVBroadcastView
+            roomState={hostSocket.roomState}
+            hostClientId={hostSocket.attachment?.clientId}
+            sendHost={hostSocket.send}
+            registerHostRtcHandler={registerHostRtcHandler}
+            registerHostVoiceChunkHandler={registerHostVoiceChunkHandler}
+          />
+        </div>
+        <div className="fixed bottom-3 left-3 z-20 opacity-75 hover:opacity-100 transition-opacity">
+          <FullScreenButton compact />
+        </div>
+      </main>
+    );
+  }
 
   // Pure Mobile / Tablet / QR-Scan Full-Screen Controller Mode
   if (isMobileViewport || urlView === 'controller') {
@@ -301,9 +351,24 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Zone 3: Primary Action (Copy Team Join Link with PIN) */}
+        {/* Zone 3: Primary Actions (Cast to Screen & Copy Team Join Link) */}
         <div className="flex items-center gap-2 shrink-0">
           <FullScreenButton compact />
+          {activePin && (
+            <button
+              type="button"
+              onClick={() => setDesktopCastModalOpen(true)}
+              title="Cast pitch to TV, Chromecast, or second monitor"
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                desktopCast.castingState === 'connected'
+                  ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                  : 'bg-[#222222] hover:bg-[#2E2E2E] border-[#3A3A3A] hover:border-[#62A9F1] text-white'
+              }`}
+            >
+              <Cast className="w-3.5 h-3.5 text-current" />
+              <span>{desktopCast.castingState === 'connected' ? 'Casting TV' : 'Cast TV'}</span>
+            </button>
+          )}
           {activePin && (
             <button
               type="button"
@@ -400,6 +465,21 @@ export default function App() {
           </section>
         )}
       </main>
+
+      {desktopCastModalOpen && activePin && (
+        <CastScreenModal
+          pin={activePin}
+          tvUrl={desktopCast.tvUrl}
+          supportsPresentationApi={desktopCast.supportsPresentationApi}
+          castingState={desktopCast.castingState}
+          castError={desktopCast.castError}
+          onStartWirelessCast={desktopCast.startWirelessCast}
+          onStopWirelessCast={desktopCast.stopWirelessCast}
+          onClearError={desktopCast.clearCastError}
+          onPreviewTvHere={() => setLayoutMode('tv')}
+          onClose={() => setDesktopCastModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

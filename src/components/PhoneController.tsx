@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  Cast,
   Crosshair,
   LogOut,
   Mic,
@@ -13,11 +14,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useScreenCast } from '../hooks/useScreenCast';
 import { playTacticalSound, SquadVoiceManager, unlockAudio } from '../lib/audio';
 import type { ClientMessage, RoomStatePayload, TeamSide, UserRole } from '../shared/types';
+import { CastScreenModal } from './CastScreenModal';
 import { CoachDrawer } from './CoachDrawer';
 import { FullScreenButton } from './FullScreenButton';
 import { PitchCanvas } from './PitchCanvas';
+import { TVBroadcastView } from './TVBroadcastView';
 
 interface PhoneControllerProps {
   roomState: RoomStatePayload;
@@ -54,6 +58,9 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
   const [isLandscape, setIsLandscape] = useState(true);
   const [micError, setMicError] = useState<string | null>(null);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [castModalOpen, setCastModalOpen] = useState(false);
+  const [localTvPreview, setLocalTvPreview] = useState(false);
+  const cast = useScreenCast(roomState.pin);
 
   // Virtual Analog Thumbstick State
   const stickZoneRef = useRef<HTMLDivElement | null>(null);
@@ -524,14 +531,35 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           {!compactFrame && <FullScreenButton compact />}
 
           {role === 'coach' && (
-            <button
-              type="button"
-              onClick={() => setCoachDrawerOpen(true)}
-              className="h-9 px-2.5 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Coach Tools</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  setCastModalOpen(true);
+                }}
+                title="Cast pitch to TV or second screen"
+                className={`h-9 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  cast.castingState === 'connected'
+                    ? 'bg-[#62A9F1] text-[#0D0D0D] border-[#62A9F1]'
+                    : 'bg-[#222222] text-white border-[#3A3A3A] hover:border-[#62A9F1]'
+                }`}
+              >
+                <Cast className="w-3.5 h-3.5 text-current" />
+                <span className="hidden sm:inline">
+                  {cast.castingState === 'connected' ? 'Casting' : 'Cast'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCoachDrawerOpen(true)}
+                className="h-9 px-2.5 rounded-lg bg-[#62A9F1] hover:bg-[#85BEFA] text-[#0D0D0D] text-xs font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Coach Tools</span>
+              </button>
+            </>
           )}
 
           <button
@@ -824,8 +852,40 @@ export const PhoneController: React.FC<PhoneControllerProps> = ({
           roomState={roomState}
           selfClientId={selfClientId}
           send={send}
+          castingActive={cast.castingState === 'connected'}
+          onOpenCast={() => setCastModalOpen(true)}
           onClose={() => setCoachDrawerOpen(false)}
         />
+      )}
+
+      {role === 'coach' && castModalOpen && (
+        <CastScreenModal
+          pin={roomState.pin}
+          tvUrl={cast.tvUrl}
+          supportsPresentationApi={cast.supportsPresentationApi}
+          castingState={cast.castingState}
+          castError={cast.castError}
+          onStartWirelessCast={cast.startWirelessCast}
+          onStopWirelessCast={cast.stopWirelessCast}
+          onClearError={cast.clearCastError}
+          onPreviewTvHere={() => setLocalTvPreview(true)}
+          onClose={() => setCastModalOpen(false)}
+        />
+      )}
+
+      {role === 'coach' && localTvPreview && (
+        <div className="fixed inset-0 z-50 bg-[#0D0D0D] flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-6xl">
+            <TVBroadcastView roomState={roomState} selfClientId={selfClientId} suppressAudio />
+          </div>
+          <button
+            type="button"
+            onClick={() => setLocalTvPreview(false)}
+            className="fixed bottom-4 left-4 h-9 px-3 rounded-lg bg-[#181818]/92 border border-[#3A3A3A] hover:border-[#62A9F1] text-xs font-semibold text-white flex items-center gap-1.5 shadow-xl cursor-pointer"
+          >
+            Back to Coach Pad
+          </button>
+        </div>
       )}
     </div>
   );
